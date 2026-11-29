@@ -248,3 +248,9 @@ the next. Check the code first in case part of one already exists.
   Nothing records this today.
 - **Lyrics translation export** — export a song as lyrics with furigana and translation side by side (PDF or
   text) for printing or studying away from the app; translations from LyricsTranslationCache.
+- **Conjugation drill** — show a verb/adjective and a target form (past negative, causative, conditional);
+  the user produces it, checked by the same rules ConjugationSheetView displays.
+- **Transitive/intransitive pairs** — drills on 開ける/開く, 始める/始まる, 落とす/落ちる, built from
+  JMdict's vt/vi tags (RelatedWordsOrganizer already groups related words on the word page).
+- **Sound-word collection** — a page of the onomatopoeia/mimetic words (JMdict on-mim) found in the
+  user's notes, each with its feel and the lines it came from.
