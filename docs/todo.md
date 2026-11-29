@@ -238,3 +238,13 @@ the next. Check the code first in case part of one already exists.
 - **Lyric cards to share** — render a line with furigana, translation and song title as an image to save or send.
 - **Daily review reminder** — one notification at a user-chosen time with the number of reviews due; nothing
   on days with none due. Word of the Day notifications exist; this is the review counterpart.
+- **Answer cards out loud** — say the reading or word instead of typing/tapping; speech recognition
+  (Read/Audio/AppleSpeechTranscription) checks it through AnswerScorer. Speaking practice in normal reviews.
+- **Politeness ladder** — for a sentence, plain, polite (です/ます) and honorific/humble versions side by
+  side. Plain↔polite from the conjugation rules; honorific/humble need the LLM (suppletive verbs: 行く → いらっしゃる).
+- **Numbers, counters, dates and times** — generated drills for irregular readings (三本 さんぼん, 六本
+  ろっぽん, 四日 よっか, 二十日 はつか). Check first what WordFormResolver / LearnWordPool already do with counters.
+- **Reading stats** — characters read, words looked up per day and time spent per note, as a simple history.
+  Nothing records this today.
+- **Lyrics translation export** — export a song as lyrics with furigana and translation side by side (PDF or
+  text) for printing or studying away from the app; translations from LyricsTranslationCache.
