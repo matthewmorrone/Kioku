@@ -270,3 +270,9 @@ the next. Check the code first in case part of one already exists.
 - **Split and merge notes** — split a long note into chapters or join several into one, by hand. Import can
   merge notes (NotesImportMode) but there is no manual split/merge. Audio, cues and segment overrides must
   follow the text they belong to.
+- **Why this reading?** — tapping a word's furigana says where the reading came from (Tatoeba usage, Apple
+  tokenizer, dictionary default — the contextual-readings source order) and how sure the app is, beside the
+  alternatives the reading switcher already offers.
+- **Jōyō kanji map** — a grid of the 2,136 jōyō kanji coloured unseen / seen in notes / known.
+- **Furigana on screenshots** — share an image to Kioku and get it back with furigana drawn over its kanji,
+  as an image to save or send (OCR via Notes/OCRTextRecognizer, readings via the normal pipeline).
