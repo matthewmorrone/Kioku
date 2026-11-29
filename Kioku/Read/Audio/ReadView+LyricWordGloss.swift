@@ -13,10 +13,13 @@ extension ReadView {
         // A word written in kana alone speaks for its "usually written in kana" senses when the
         // entry has any: いっぱい is "full" and "a lot" (tagged uk), not 一杯's first sense, "one cup".
         let senses = entry.senses.filter { $0.glosses.isEmpty == false }
+        // After a te-form the helper sense speaks for it: してきた's 来る is "to come to be", not "to come".
+        let previousSurface = neighbourEdges(atLocation: location)?.previous?.surface
+        let auxiliary = TeFormAuxiliaryChoice.auxiliarySense(of: entry, previousSurface: previousSurface)
         let usuallyKana = ScriptClassifier.isKanaText(surface)
             ? senses.first { ($0.misc ?? "").split(whereSeparator: { ", ".contains($0) }).contains("uk") }
             : nil
-        guard let lemmaGloss = bubbleGloss(from: (usuallyKana ?? senses.first)?.glosses ?? []) else { return nil }
+        guard let lemmaGloss = bubbleGloss(from: (auxiliary ?? usuallyKana ?? senses.first)?.glosses ?? []) else { return nil }
         let gloss = inflectedLyricGloss(lemmaGloss, surface: surface, entry: entry)
         return gloss
     }
