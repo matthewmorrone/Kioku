@@ -223,12 +223,8 @@ the next. Check the code first in case part of one already exists.
   (VisionKit/DataScannerViewController). Photo OCR and LookUpTextInImageIntent exist; the live view doesn't.
 - **Read-along for any note** — text-to-speech reads a note aloud with word-by-word highlighting like lyrics,
   giving shadowing practice to notes without audio (SpeechSynthesisHelper exists for single words/lines).
-- **What to learn next** — rank unknown words by how often they occur across all notes and songs, so study
-  goes to the words that unlock the most of the user's own material (Learn/Coverage has per-note coverage).
 - **Conversation practice** — a short Japanese chat with the model at the user's level, steered toward words
   under review; mistakes are pointed out and each becomes a card. Uses the configured LLM provider.
-- **Synced-lyrics import (.lrc)** — read LRC files alongside the SRT/ASS/TextGrid parsers (Read/Audio
-  SubtitleParser), so a song gets line timings at import without waiting for alignment.
 - **Local video files** — play the user's own MP4s behind lyrics/subtitles the way the YouTube video plays
   (Read/ReadView+VideoBackdrop); subtitle import already exists, local video playback doesn't.
 - **Leech handling** — notice words failed repeatedly in review (ReviewWordStats); show the note lines where
@@ -244,22 +240,16 @@ the next. Check the code first in case part of one already exists.
   ろっぽん, 四日 よっか, 二十日 はつか). Check first what WordFormResolver / LearnWordPool already do with counters.
 - **Reading stats** — characters read, words looked up per day and time spent per note, as a simple history.
   Nothing records this today.
-- **Lyrics translation export** — export a song as lyrics with furigana and translation side by side (PDF or
-  text) for printing or studying away from the app; translations from LyricsTranslationCache.
 - **Conjugation drill** — show a verb/adjective and a target form (past negative, causative, conditional);
   the user produces it, checked by the same rules ConjugationSheetView displays.
 - **Transitive/intransitive pairs** — drills on 開ける/開く, 始める/始まる, 落とす/落ちる, built from
   JMdict's vt/vi tags (RelatedWordsOrganizer already groups related words on the word page).
-- **Sound-word collection** — a page of the onomatopoeia/mimetic words (JMdict on-mim) found in the
-  user's notes, each with its feel and the lines it came from.
 - **Automatic backups** — a full backup (Settings/AppBackupDocument) saved to iCloud Drive or Files daily or
   weekly, keeping the last few. Backup and restore exist but only run by hand.
 - **Playlists** — songs in a user-chosen order, played straight through with lyrics. "Continue to Next Note"
   (AudioSettings.autoAdvanceToNextNote) follows the notes list, not a chosen one.
 - **Highlights and margin notes** — highlight a passage and attach a comment, stored apart from the note text
   so it survives edits and re-segmentation (anchored by text, not layout — no layout persistence).
-- **Resume where you stopped** — each note remembers its reading position and reopens there; matters most
-  for long texts.
 - **Vertical text mode** — read a note top-to-bottom, right-to-left as in printed books and manga, furigana
   beside the characters. The Read renderer (Read/CoreTextRenderer) is horizontal only; the TextKit geometry
   contract still applies to annotation placement.
@@ -271,6 +261,5 @@ the next. Check the code first in case part of one already exists.
 - **Why this reading?** — tapping a word's furigana says where the reading came from (Tatoeba usage, Apple
   tokenizer, dictionary default — the contextual-readings source order) and how sure the app is, beside the
   alternatives the reading switcher already offers.
-- **Jōyō kanji map** — a grid of the 2,136 jōyō kanji coloured unseen / seen in notes / known.
 - **Furigana on screenshots** — share an image to Kioku and get it back with furigana drawn over its kanji,
   as an image to save or send (OCR via Notes/OCRTextRecognizer, readings via the normal pipeline).
