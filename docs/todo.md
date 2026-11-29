@@ -236,8 +236,6 @@ the next. Check the code first in case part of one already exists.
 - **Pitch-accent listening drill** — hear a word, pick its pitch pattern, or tell apart same-reading words
   (箸/橋/端). Pitch data and display exist (Dictionary/PitchAccent, Read/Furigana/PitchAccentView).
 - **Lyric cards to share** — render a line with furigana, translation and song title as an image to save or send.
-- **Daily review reminder** — one notification at a user-chosen time with the number of reviews due; nothing
-  on days with none due. Word of the Day notifications exist; this is the review counterpart.
 - **Answer cards out loud** — say the reading or word instead of typing/tapping; speech recognition
   (Read/Audio/AppleSpeechTranscription) checks it through AnswerScorer. Speaking practice in normal reviews.
 - **Politeness ladder** — for a sentence, plain, polite (です/ます) and honorific/humble versions side by
