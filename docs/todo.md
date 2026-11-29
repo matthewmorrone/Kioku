@@ -262,3 +262,11 @@ the next. Check the code first in case part of one already exists.
   so it survives edits and re-segmentation (anchored by text, not layout — no layout persistence).
 - **Resume where you stopped** — each note remembers its reading position and reopens there; matters most
   for long texts.
+- **Vertical text mode** — read a note top-to-bottom, right-to-left as in printed books and manga, furigana
+  beside the characters. The Read renderer (Read/CoreTextRenderer) is horizontal only; the TextKit geometry
+  contract still applies to annotation placement.
+- **Kana-only view (maybe)** — show a whole note in kana from the readings the app already resolves, to check
+  comprehension without kanji or as an easier first read. User marked it "maybe".
+- **Split and merge notes** — split a long note into chapters or join several into one, by hand. Import can
+  merge notes (NotesImportMode) but there is no manual split/merge. Audio, cues and segment overrides must
+  follow the text they belong to.
