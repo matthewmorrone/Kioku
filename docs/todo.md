@@ -258,9 +258,6 @@ the next. Check the code first in case part of one already exists.
   weekly, keeping the last few. Backup and restore exist but only run by hand.
 - **Playlists** — songs in a user-chosen order, played straight through with lyrics. "Continue to Next Note"
   (AudioSettings.autoAdvanceToNextNote) follows the notes list, not a chosen one.
-- **CarPlay app** — browse and play songs from the car screen (CarPlay audio app: list templates + the
-  system Now Playing screen). CarPlay allows no custom views, so no scrolling lyrics: the current line shows
-  as the Now Playing title (AudioSettings.lyricsOnNowPlaying), which already reaches CarPlay today.
 - **Highlights and margin notes** — highlight a passage and attach a comment, stored apart from the note text
   so it survives edits and re-segmentation (anchored by text, not layout — no layout persistence).
 - **Resume where you stopped** — each note remembers its reading position and reopens there; matters most
