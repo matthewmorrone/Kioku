@@ -227,3 +227,14 @@ the next. Check the code first in case part of one already exists.
   goes to the words that unlock the most of the user's own material (Learn/Coverage has per-note coverage).
 - **Conversation practice** — a short Japanese chat with the model at the user's level, steered toward words
   under review; mistakes are pointed out and each becomes a card. Uses the configured LLM provider.
+- **Synced-lyrics import (.lrc)** — read LRC files alongside the SRT/ASS/TextGrid parsers (Read/Audio
+  SubtitleParser), so a song gets line timings at import without waiting for alignment.
+- **Local video files** — play the user's own MP4s behind lyrics/subtitles the way the YouTube video plays
+  (Read/ReadView+VideoBackdrop); subtitle import already exists, local video playback doesn't.
+- **Leech handling** — notice words failed repeatedly in review (ReviewWordStats); show the note lines where
+  they were met and prompt for a memory hook instead of repeating the same card. Nothing tracks this today.
+- **Pitch-accent listening drill** — hear a word, pick its pitch pattern, or tell apart same-reading words
+  (箸/橋/端). Pitch data and display exist (Dictionary/PitchAccent, Read/Furigana/PitchAccentView).
+- **Lyric cards to share** — render a line with furigana, translation and song title as an image to save or send.
+- **Daily review reminder** — one notification at a user-chosen time with the number of reviews due; nothing
+  on days with none due. Word of the Day notifications exist; this is the review counterpart.
