@@ -393,7 +393,13 @@ extension ReadView {
                         // Reset scroll to the top whenever the active note changes. Keyed on
                         // the note id's hash so each note open is a distinct token transition;
                         // 0 when no note is active.
-                        scrollToTopToken: document.activeNoteID?.hashValue ?? 0
+                        scrollToTopToken: document.activeNoteID?.hashValue ?? 0,
+                        // A note reopens where the reader left it, remembered as a place in the
+                        // text (ReadingPositionStore), not a scroll offset.
+                        resumeCharacterLocation: ReadingPositionStore.location(for: document.activeNoteID),
+                        onTopCharacterChanged: { [activeNoteID = document.activeNoteID] location in
+                            ReadingPositionStore.setLocation(location, for: activeNoteID)
+                        }
                     )
                     .opacity(editModeScroll.isEditMode ? 0 : 1)
                     .allowsHitTesting(editModeScroll.isEditMode == false)

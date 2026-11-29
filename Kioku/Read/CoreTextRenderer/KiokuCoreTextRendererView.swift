@@ -143,6 +143,10 @@ struct KiokuCoreTextRendererView: UIViewRepresentable {
     // offset continuously) so it can't fight the user's own scrolling mid-read. Default 0 so
     // the lyrics/song call sites that don't need it need not pass it.
     var scrollToTopToken: Int = 0
+    // The note's saved place (ReadingPositionStore), shown instead of the top when a note opens, and
+    // where to report the place as the reader scrolls. nil for call sites without a resume position.
+    var resumeCharacterLocation: Int? = nil
+    var onTopCharacterChanged: ((Int) -> Void)? = nil
 
     // Horizontal alignment of laid-out lines within the available width. `.natural`/`.left`
     // = engine default (origins at the content inset). `.center` = each line gets a per-
@@ -224,6 +228,7 @@ struct KiokuCoreTextRendererView: UIViewRepresentable {
 
         // Re-wire per body re-evaluation (same staleness rationale as the tap callback below).
         uiView.onScrollOffsetYChanged = onScrollOffsetYChanged
+        uiView.onTopCharacterChanged = onTopCharacterChanged
         // A new set of ranges needs a layout pass to measure (KiokuScrollingTextView.reportRangeRects).
         uiView.onRangeRects = onRangeRects
         uiView.onContentHeight = onContentHeight
@@ -560,11 +565,11 @@ struct KiokuCoreTextRendererView: UIViewRepresentable {
             uiView.applyExternalScrollOffsetY(externalContentOffsetY)
         }
 
-        // Reset to the top of the content when the active note changed (token transition).
-        // Runs before the playback auto-scroll below so a genuinely-active cue can still win
+        // Reset to the top of the content when the active note changed (token transition), or to
+        // the note's saved place once layout reaches it. Runs before the playback auto-scroll below so a genuinely-active cue can still win
         // the rare case where both fire in the same pass; on a normal note open the playback
         // range is nil and the top reset stands.
-        uiView.scrollToTopIfTokenChanged(scrollToTopToken)
+        uiView.scrollToTopIfTokenChanged(scrollToTopToken, resumeLocation: resumeCharacterLocation)
 
         // Auto-scroll the playback range into view so the active cue stays visible during
         // audio playback. The anchor fraction is configurable so LyricsView can center

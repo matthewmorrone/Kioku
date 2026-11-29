@@ -17,6 +17,13 @@ final class KiokuScrollingTextView: UIScrollView, UIScrollViewDelegate {
     // host can mirror the live offset for edit↔view scroll sync. nil for call sites that opted
     // out (lyrics/song cards).
     var onScrollOffsetYChanged: ((CGFloat) -> Void)?
+    // Reports the character at the top of the screen whenever the reader's scrolling comes to rest,
+    // so the host can remember the place (ReadingPositionStore). nil for call sites that opted out.
+    var onTopCharacterChanged: ((Int) -> Void)?
+    // A place to show once layout can find it: set when a note opens with a saved position, applied
+    // by the first layout that has laid out that far (applyPendingResumeIfPossible), dropped as soon
+    // as the reader scrolls themselves.
+    private var pendingResumeLocation: Int?
 
     // Ranges the host wants measured after each layout, and where to send their rects (this
     // view's coordinates). See reportRangeRects.
@@ -231,6 +238,7 @@ final class KiokuScrollingTextView: UIScrollView, UIScrollViewDelegate {
         }
         reportRangeRects()
         reportContentHeight()
+        applyPendingResumeIfPossible()
         // Recompute debug geometry from the engine's now-current layout state. Without
         // this, a view whose first `updateUIView` ran with width=0 (e.g. a representable
         // inside a Form Section) would keep an empty `segmentGeometry` even after layout
@@ -372,11 +380,67 @@ final class KiokuScrollingTextView: UIScrollView, UIScrollViewDelegate {
     // independent of contentSize, so this is safe to apply even before the new note's content
     // has finished laying out. Also clears the playback-scroll memo so a same-range cue scroll
     // can still fire afterward for the freshly opened note.
-    func scrollToTopIfTokenChanged(_ token: Int) {
+    // `resumeLocation` is the note's saved place: when given, the view goes there once layout reaches it.
+    func scrollToTopIfTokenChanged(_ token: Int, resumeLocation: Int? = nil) {
         guard lastScrollToTopToken != token else { return }
         lastScrollToTopToken = token
         setContentOffset(CGPoint(x: 0, y: -adjustedContentInset.top), animated: false)
         lastScrolledRange = nil
+        pendingResumeLocation = resumeLocation.flatMap { $0 > 0 ? $0 : nil }
+        applyPendingResumeIfPossible()
+    }
+
+    // Scrolls a pending saved place to the top of the screen once the layout has laid it out; until
+    // then it stays pending (the note's text and segmentation arrive after it opens). The geometry is
+    // queried fresh from the engine after layout, never cached (TextKit geometry contract).
+    private func applyPendingResumeIfPossible() {
+        guard let location = pendingResumeLocation else { return }
+        let length = (contentView.layoutEngine.attributedString.string as NSString).length
+        guard length > 0 else { return }
+        let clamped = min(location, length - 1)
+        guard let rect = contentView.layoutEngine.firstRect(forCharacterRange: NSRange(location: clamped, length: 1)) else { return }
+        pendingResumeLocation = nil
+        let maxY = max(-adjustedContentInset.top, contentSize.height - bounds.height + adjustedContentInset.bottom)
+        let targetY = min(max(rect.minY - adjustedContentInset.top, -adjustedContentInset.top), maxY)
+        setContentOffset(CGPoint(x: contentOffset.x, y: targetY), animated: false)
+    }
+
+    // The first character on the topmost line still on screen: probed just inside the text's left
+    // edge, a few points at a time down from the top of the viewport, so a probe landing between
+    // lines moves on to the next one.
+    private func topVisibleCharacterIndex() -> Int? {
+        let engine = contentView.layoutEngine
+        let top = contentOffset.y + adjustedContentInset.top
+        if top <= 1 { return 0 }
+        let x = engine.contentInset.left + 1
+        var y = top
+        while y < top + bounds.height {
+            if let index = engine.characterIndex(at: CGPoint(x: x, y: y)) { return index }
+            y += 6
+        }
+        return nil
+    }
+
+    // The reader took over: a saved place still waiting to be shown would yank the view away.
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        pendingResumeLocation = nil
+    }
+
+    // Reports the reader's place when a drag ends without coasting.
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        guard decelerate == false else { return }
+        reportTopCharacter()
+    }
+
+    // Reports the reader's place once a flick has coasted to a stop.
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        reportTopCharacter()
+    }
+
+    // Sends the character at the top of the screen to the host, when it asked for it.
+    private func reportTopCharacter() {
+        guard let onTopCharacterChanged, let index = topVisibleCharacterIndex() else { return }
+        onTopCharacterChanged(index)
     }
 
     // Scrolls so the first rect covering `range` sits `anchorFraction` from the top of the

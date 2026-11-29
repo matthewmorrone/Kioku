@@ -34,8 +34,12 @@ extension ReadView {
             }
             .confirmationDialog("Add Audio", isPresented: $subtitleImport.isShowingLyricSourceChoice, titleVisibility: .visible) {
                 Button("Audio File…") { subtitleImport.isShowingLyricMediaPicker = true }
-                Button("YouTube Link…") { subtitleImport.isShowingYouTubePrompt = true }
-                Button("Search YouTube…") { subtitleImport.isShowingYouTubeSearch = true }
+                if ReleaseFlags.youTubeAudio {
+                    Button("YouTube Link…") { subtitleImport.isShowingYouTubePrompt = true }
+                    if ReleaseFlags.youTubeSearch {
+                        Button("Search YouTube…") { subtitleImport.isShowingYouTubeSearch = true }
+                    }
+                }
             }
             .sheet(isPresented: $subtitleImport.isShowingYouTubeSearch) {
                 YouTubeSearchSheet(
@@ -207,6 +211,7 @@ extension ReadView {
             .onChange(of: pendingYouTubeVideoID) { _, videoID in
                 guard let videoID else { return }
                 pendingYouTubeVideoID = nil
+                guard ReleaseFlags.youTubeNewNote else { return }
                 // Yield once so the freshly selected note is loaded before the video attaches to it.
                 Task {
                     await Task.yield()
@@ -340,7 +345,8 @@ extension ReadView {
         .padding(.bottom, 12)
         // Drawn outside the padding so the video reaches the screen's edges rather than stopping at the margins.
         .background { readBackdrop }
-        .toolbar(.visible, for: .tabBar)
+        // The word view is see-through over a video, so the tab bar would show through under its transport bar.
+        .toolbar(hasVideoBackdrop && audioPlayback.isShowingWordFocus ? .hidden : .visible, for: .tabBar)
         .background {
             AudioCueHighlightObserver(
                 controller: audioPlayback.audioController,
@@ -413,7 +419,7 @@ extension ReadView {
                     isParticle: { location, surface in isLyricParticle(at: location, surface: surface) },
                     isLoanword: { isLyricLoanword($0) }
                 )
-                .opacity(audioPlayback.isShowingLyricsView ? 1 : 0)
+                .opacity(lyricsViewOpacity)
                 .allowsHitTesting(audioPlayback.isShowingLyricsView)
                 .animation(.easeInOut(duration: 0.2), value: audioPlayback.isShowingLyricsView)
             }
@@ -435,8 +441,11 @@ extension ReadView {
                 onOpenLyrics: { openLyricsFromWordFocus() },
                 onOpenBreakdown: { openBreakdownFromWordFocus(atNoteLocation: $0) },
                 onOpenWordDetail: { openWordDetailFromWordFocus(atNoteLocation: $0, surface: $1) },
-                onDismiss: { audioPlayback.isShowingWordFocus = false }
+                onDismiss: { audioPlayback.isShowingWordFocus = false },
+                showsVideoBehind: hasVideoBackdrop
             )
+            // See-through, so the note's video (the Read backdrop) plays behind the words.
+            .presentationBackground(hasVideoBackdrop ? Color.clear : Color(.systemBackground))
         }
         .sheet(isPresented: $readSheets.isShowingSegmentList) {
             // Spellings that are several words get the one the note's context names (see ReadView+ContextLemmas).
@@ -471,7 +480,7 @@ extension ReadView {
         // sorts them by kind and imports in one pass.
         .fileImporter(
             isPresented: $subtitleImport.isShowingLyricMediaPicker,
-            allowedContentTypes: [.audio, .mpeg4Audio, .mp3, .subripText, .praatTextGrid],
+            allowedContentTypes: [.audio, .mpeg4Audio, .mp3, .subripText, .lrcLyrics, .praatTextGrid],
             allowsMultipleSelection: true
         ) { result in
             handleLyricMediaSelection(result)

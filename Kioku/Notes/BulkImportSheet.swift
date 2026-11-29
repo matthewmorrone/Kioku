@@ -394,6 +394,7 @@ struct BulkImportSheet: View {
         if let srt = UTType(filenameExtension: "srt") {
             types.append(srt)
         }
+        types.append(.lrcLyrics)
         if let wav = UTType(filenameExtension: "wav") {
             types.append(wav)
         }

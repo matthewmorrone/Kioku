@@ -379,8 +379,16 @@ extension ReadView {
             let didAccess = sourceURL.startAccessingSecurityScopedResource()
             defer { if didAccess { sourceURL.stopAccessingSecurityScopedResource() } }
             let tempDir = FileManager.default.temporaryDirectory
-            let dest = tempDir.appendingPathComponent(UUID().uuidString + "_" + sourceURL.lastPathComponent)
-            try FileManager.default.copyItem(at: sourceURL, to: dest)
+            let isLRC = sourceURL.pathExtension.lowercased() == "lrc"
+            // An .lrc is staged as the SRT it converts to, so everything after reads one format.
+            let stagedName = isLRC ? sourceURL.deletingPathExtension().lastPathComponent + ".srt" : sourceURL.lastPathComponent
+            let dest = tempDir.appendingPathComponent(UUID().uuidString + "_" + stagedName)
+            if isLRC {
+                let srt = SubtitleSourceLoader.srtText(try SubtitleSourceLoader.readText(from: sourceURL), fileExtension: "lrc")
+                try srt.write(to: dest, atomically: true, encoding: .utf8)
+            } else {
+                try FileManager.default.copyItem(at: sourceURL, to: dest)
+            }
             switch kind {
             case .srt:
                 subtitleImport.pendingSubtitleFileURL = dest

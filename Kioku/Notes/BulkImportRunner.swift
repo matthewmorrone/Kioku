@@ -307,9 +307,10 @@ final class BulkImportRunner: ObservableObject {
     }
 
     // Reads a subtitle file and returns both its raw text and parsed cues. Both are needed:
-    // the cues drive playback and the raw text is persisted so the user can re-export the SRT.
+    // the cues drive playback and the raw text is persisted so the user can re-export the SRT. An
+    // .lrc comes back as the SRT it converts to.
     private nonisolated static func readSubtitle(at url: URL) throws -> (rawText: String, cues: [SubtitleCue]) {
-        let rawText = try readText(from: url)
+        let rawText = SubtitleSourceLoader.srtText(try readText(from: url), fileExtension: url.pathExtension)
         let cues = SubtitleParser.parse(rawText)
         if cues.isEmpty {
             throw BulkImportError.emptySubtitleFile

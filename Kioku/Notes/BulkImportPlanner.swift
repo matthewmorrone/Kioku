@@ -8,7 +8,7 @@ enum BulkImportPlanner {
     // File extensions accepted as plain-text note bodies.
     static let textExtensions: Set<String> = ["txt"]
     // File extensions accepted as subtitle inputs; only SRT is parsed end-to-end.
-    static let subtitleExtensions: Set<String> = ["srt"]
+    static let subtitleExtensions: Set<String> = ["srt", "lrc"]
     // File extensions accepted as audio inputs. `mp3`/`wav` are required by the feature
     // spec; the additional types here are routinely produced by audio recording apps and
     // are readable via AVAssetReader.

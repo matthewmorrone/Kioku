@@ -2,7 +2,7 @@ import Foundation
 import UniformTypeIdentifiers
 
 // One place that knows how to turn a picked file into lyric-view data, regardless of whether the
-// source is an SRT subtitle track, a Praat TextGrid forced-alignment grid, or an audio file. Both
+// source is an SRT subtitle track (or LRC synced lyrics, read as SRT), a Praat TextGrid forced-alignment grid, or an audio file. Both
 // the interactive lyric-view picker (ReadView) and the bulk importer (BulkImportRunner) load
 // through here so the two flows can't silently drift apart — the unification seam for SRT/TextGrid.
 nonisolated enum SubtitleSourceLoader {
@@ -18,7 +18,8 @@ nonisolated enum SubtitleSourceLoader {
     // by UTType conformance so the full range of importable audio (mp3, m4a, wav, …) is accepted.
     static func classify(_ url: URL) -> Kind {
         switch url.pathExtension.lowercased() {
-        case "srt": return .srt
+        // LRC synced lyrics are line timings too; they're converted to SRT where they're read in.
+        case "srt", "lrc": return .srt
         case "textgrid": return .textGrid
         default: break
         }
@@ -51,6 +52,13 @@ nonisolated enum SubtitleSourceLoader {
         SubtitleParser.parse(text)
     }
 
+    // A timed-lyrics file's text as SRT, the one format the attachment stores: LRC is converted
+    // (LRCParser), anything else is already SRT and returned as is.
+    static func srtText(_ text: String, fileExtension: String) -> String {
+        guard fileExtension.lowercased() == "lrc" else { return text }
+        return SubtitleParser.formatSRT(from: LRCParser.parse(text))
+    }
+
     // Derives line-level cues from a TextGrid's lowest-resolution IntervalTier so a `.TextGrid` can
     // stand in for an SRT when no subtitle file is supplied. The coarsest tier (fewest spans) is the
     // line/phrase tier; finer tiers (words, phones) drive karaoke checkpoints, not cue text.
@@ -77,4 +85,7 @@ extension UTType {
     // when the system has no registered type for the extension (over-permissive in the importer
     // filter is harmless — classify() re-checks the extension).
     nonisolated static let praatTextGrid: UTType = UTType(filenameExtension: "TextGrid") ?? .plainText
+
+    // LRC synced-lyrics files, on the same terms as praatTextGrid.
+    nonisolated static let lrcLyrics: UTType = UTType(filenameExtension: "lrc") ?? .plainText
 }

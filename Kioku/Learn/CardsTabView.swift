@@ -1,7 +1,7 @@
 import SwiftUI
 
 // The swipeable pages in the Learn tab: Flashcards, Multiple Choice, Matching, Fill in the Blank,
-// Cloze, Song Quiz, and the kana chart. `LearnPagerView`'s persisted page index clamps on read, so a stale
+// Cloze, Song Quiz, the kana chart, the Jōyō kanji map, Sound Words, and Learn Next. `LearnPagerView`'s persisted page index clamps on read, so a stale
 // index saved under a different page count snaps back into range on next launch without crashing.
 enum LearnPage: Int, CaseIterable, Identifiable {
     case flashcards
@@ -11,6 +11,9 @@ enum LearnPage: Int, CaseIterable, Identifiable {
     case cloze
     case songQuiz
     case kanaChart
+    case joyoMap
+    case soundWords
+    case learnNext
     var id: Int { rawValue }
 }
 
@@ -134,6 +137,12 @@ struct LearnPagerView: View {
                     .onPreferenceChange(CardsPageDotsHiddenPreferenceKey.self) { dotsHiddenByPage[.songQuiz] = $0 }
                     .onPreferenceChange(CardsStudySessionActivePreferenceKey.self) { sessionActiveByPage[.songQuiz] = $0 }
                 KanaChartView()
+                    .frame(width: width)
+                JoyoKanjiMapView(dictionaryStore: dictionaryStore)
+                    .frame(width: width)
+                SoundWordsView(dictionaryStore: dictionaryStore)
+                    .frame(width: width)
+                LearnNextView(lexicon: lexicon)
                     .frame(width: width)
             }
             .frame(width: width, alignment: .leading)

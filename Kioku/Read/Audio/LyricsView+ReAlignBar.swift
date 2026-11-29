@@ -4,7 +4,7 @@ import LyricAlignment
 // Top action bar for the karaoke view: Re-align (one forced-alignment pass over the whole song;
 // press and hold for Re-align from Scratch, which isolates the vocals again first, or Re-align without
 // Vocal Stem, which listens to the raw mix instead), the
-// Mix / Vocals / Instrumental source toggle, the overflow menu (breakdown, word by word, Replace / Remove audio), and the settings-popup gear (LyricsView+SettingsPopup.swift). Not private: called from panel(geo:) in
+// Mix / Vocals / Instrumental source toggle, Minimize to the video layout (a note with a video), the overflow menu (breakdown, word by word, Share Lyrics, Replace / Remove audio), and the settings-popup gear (LyricsView+SettingsPopup.swift). Not private: called from panel(geo:) in
 // LyricsView.swift.
 extension LyricsView {
     // The attached song's audio file, which keys its cached vocal stem.
@@ -106,6 +106,17 @@ extension LyricsView {
                 .accessibilityLabel("Playing \(audioSource.label). Tap to switch to \(audioSource.next.label).")
             }
 
+            // Minimize: shrinks the lyrics to the line card over the full video (the video layout).
+            if ReleaseFlags.youTubeVideoLayout, youTubeVideoID != nil {
+                Button {
+                    onToggleVideoMode()
+                } label: {
+                    barIcon("chevron.down")
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Minimize to Video")
+            }
+
             // One overflow menu for everything that isn't a mid-listen toggle: the breakdown and
             // word-by-word views, and Replace / Remove Audio (Replace picks a different song file,
             // optionally with srt / TextGrid; Remove deletes the audio and its cues after a
@@ -114,11 +125,22 @@ extension LyricsView {
             Menu {
                 Button("Open Line in Breakdown", systemImage: "text.book.closed") { onOpenBreakdown() }
                 Button("Word by Word", systemImage: "arrow.up.left.and.arrow.down.right") { onOpenWordFocus() }
+                Button("Share Lyrics", systemImage: "square.and.arrow.up") { shareLyrics() }
+                    .disabled(cues.isEmpty)
                 if isReAligning == false {
                     Divider()
-                    Button("Replace Audio…", systemImage: "arrow.triangle.2.circlepath") { onReplaceAudio() }
-                    Button("YouTube Link…", systemImage: "play.rectangle") { onAddYouTube() }
-                    Button("Search YouTube…", systemImage: "magnifyingglass") { onSearchYouTube() }
+                    // With YouTube on, Replace Audio opens a submenu of sources; otherwise a file is the only one.
+                    if ReleaseFlags.youTubeVideo {
+                        Menu("Replace Audio", systemImage: "arrow.triangle.2.circlepath") {
+                            Button("Audio File…", systemImage: "waveform") { onReplaceAudio() }
+                            Button("YouTube Link…", systemImage: "play.rectangle") { onAddYouTube() }
+                            if ReleaseFlags.youTubeSearch {
+                                Button("Search YouTube…", systemImage: "magnifyingglass") { onSearchYouTube() }
+                            }
+                        }
+                    } else {
+                        Button("Replace Audio…", systemImage: "arrow.triangle.2.circlepath") { onReplaceAudio() }
+                    }
                     if youTubeVideoID != nil {
                         Button("Remove Video", systemImage: "play.slash") { onRemoveYouTube() }
                     }
@@ -132,16 +154,6 @@ extension LyricsView {
             .accessibilityLabel("More")
             .confirmationDialog("Remove this note's audio?", isPresented: $isShowingRemoveAudioConfirm, titleVisibility: .visible) {
                 Button("Remove Audio", role: .destructive) { onRemoveAudio() }
-            }
-
-            if youTubeVideoID != nil {
-                Button {
-                    onToggleVideoMode()
-                } label: {
-                    barIcon(isVideoMode ? "text.alignleft" : "play.rectangle", tint: isVideoMode ? .accentColor : .secondary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(isVideoMode ? "Show Lyrics" : "Show Video")
             }
 
             Button {
@@ -160,6 +172,31 @@ extension LyricsView {
         .padding(.vertical, 7)
         .frame(maxWidth: .infinity)
         .background(Color.black.opacity(0.18))
+    }
+
+    // Hands the song's lyrics, with furigana and the translations shown on screen, to the share sheet
+    // (LyricsExportText): to save, print or send.
+    private func shareLyrics() {
+        let text = LyricsExportText.make(
+            cues: cues,
+            cueRanges: highlightRanges,
+            noteText: noteText,
+            furigana: furiganaBySegmentLocation,
+            furiganaLength: furiganaLengthBySegmentLocation,
+            translation: { displayedTranslation(for: $0) }
+        )
+        guard text.isEmpty == false,
+              let root = UIApplication.shared.connectedScenes
+                .compactMap({ ($0 as? UIWindowScene)?.keyWindow?.rootViewController })
+                .first else { return }
+        // The sheet goes on whatever is showing on top (the lyrics view may itself be presented).
+        var top = root
+        while let presented = top.presentedViewController { top = presented }
+        let activity = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+        // iPad shows the sheet as a popover, which needs an anchor.
+        activity.popoverPresentationController?.sourceView = top.view
+        activity.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: 60, width: 1, height: 1)
+        top.present(activity, animated: true)
     }
 
     // A secondary top-bar button face: one 28 pt circle so every icon in the bar is the same size.
