@@ -197,3 +197,33 @@ with the cv harness before shipping (10-fold sign test, not held2k moves of a fe
 - **Pitch accent for homographs.** `pitch_accent` is keyed by word and kana, not by sense, so one spelling with
   one reading cannot carry two accents. Only matters if such pairs turn out to exist in the data; check first.
 - **Not doing:** "similar notes", topic grouping and semantic search over notes (declined).
+
+## Features
+
+Agreed with the user 2026-11-29, in no set order. Build one at a time, each checked on the phone before
+the next. Check the code first in case part of one already exists.
+
+- **Kanji writing practice** — a Learn activity: show a meaning/reading, the user writes the kanji, the
+  handwriting model used by search (Words/HandwritingInputView) judges it, and the stroke-order data behind
+  StrokeOrderAnimationView shows the right strokes on a miss. Pool: saved kanji (SavedKanjiStore).
+- **Start a note from a song playing nearby** — ShazamKit identifies it; a note is started with the title and
+  artist (lyrics via the existing import paths). Audio still has to be added by the user: Apple Music tracks
+  are DRM-protected and can't be aligned.
+- **Manga and screenshot reading** — keep the image on screen as the note's page; tap a speech bubble to run
+  OCR on that region and look up its words in place. Builds on Read/OCR and Notes/OCRTextRecognizer, which
+  today only import the text.
+- **Apple Watch reviews** — a watchOS app showing a few due flashcards (Learn/Flashcards, SRSScheduler);
+  answers sync back to the phone's schedule over WatchConnectivity.
+- **Grammar index** — a page listing every grammar pattern the deinflector finds in the user's notes
+  (InflectionFormNames / deinflection-grammar.json names), each with a short explanation and the lines where
+  it occurs. Data-driven from the grammar table; no hand-made pattern list.
+- **"Explain this line" outside songs** — the song breakdown's per-line explanation (Learn/Songs,
+  SongBreakdownService) offered for any line of any note: grammar and nuance on request.
+- **Live camera lookup** — point the camera at text and tap words in the live picture to look them up
+  (VisionKit/DataScannerViewController). Photo OCR and LookUpTextInImageIntent exist; the live view doesn't.
+- **Read-along for any note** — text-to-speech reads a note aloud with word-by-word highlighting like lyrics,
+  giving shadowing practice to notes without audio (SpeechSynthesisHelper exists for single words/lines).
+- **What to learn next** — rank unknown words by how often they occur across all notes and songs, so study
+  goes to the words that unlock the most of the user's own material (Learn/Coverage has per-note coverage).
+- **Conversation practice** — a short Japanese chat with the model at the user's level, steered toward words
+  under review; mistakes are pointed out and each becomes a card. Uses the configured LLM provider.
