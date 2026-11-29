@@ -1,18 +1,18 @@
 import SwiftUI
 
-// The video-only layout of the lyrics view: the YouTube video shows through unveiled, the top bar
-// stays for switching back, and the active line sits at the bottom in the same card the lyrics
-// panel uses (progression highlight, word bubbles, translation) above the transport bar.
+// The video-only layout of the lyrics view: the YouTube video shows through unveiled, and the active
+// line sits at the bottom in the same card the lyrics panel uses (progression highlight, word
+// bubbles, translation) above the transport bar. The card's top row holds the way back and the
+// fill/fit toggle, so they sit on the card's backing rather than over the picture.
 extension LyricsView {
-    // Builds the overlay. Sections: top bar, free video area (bubbles draw up into it), bottom
-    // card + transport bar on a material backing.
+    // Builds the overlay. Sections: free video area (bubbles draw up into it), bottom card (top row,
+    // line, transport bar) on a material backing.
     func videoOverlay(geo: GeometryProxy) -> some View {
         let displayIndex = dragDisplayIndex ?? (singSession.isActive ? singSession.guidedCueIndex : nil) ?? activeIndex
         return VStack(spacing: 0) {
-            videoTopBar
             Spacer(minLength: 0)
             VStack(spacing: 0) {
-                cardHandle(maxUp: geo.size.height * 0.6)
+                cardTopRow(maxUp: geo.size.height * 0.6)
                 activeCard(displayIndex: displayIndex, panelWidth: geo.size.width - 24, bubblesAboveOnly: true)
                 controls
             }
@@ -36,19 +36,19 @@ extension LyricsView {
         }
     }
 
-    // The video layout's top bar: an escape button back to the lyrics, and the fill/fit toggle that
-    // switches between cropping the video to the screen and showing all of it.
-    private var videoTopBar: some View {
-        HStack {
+    // The card's top row: the expand button back to the lyrics (the minimize button's opposite), the grip, and the fill/fit toggle
+    // that switches between cropping the video to the screen and showing all of it.
+    private func cardTopRow(maxUp: CGFloat) -> some View {
+        HStack(spacing: 0) {
             Button {
                 onToggleVideoMode()
             } label: {
-                barIcon("xmark")
+                barIcon("chevron.up")
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Back to Lyrics")
 
-            Spacer(minLength: 0)
+            cardHandle(maxUp: maxUp)
 
             Button {
                 videoFitsScreen.toggle()
@@ -58,8 +58,8 @@ extension LyricsView {
             .buttonStyle(.plain)
             .accessibilityLabel(videoFitsScreen ? "Fill Screen" : "Fit to Screen")
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 7)
+        .padding(.horizontal, 10)
+        .padding(.top, 8)
     }
 
     // The grip at the top of the line card: drag it to move the card up the video (or back down),

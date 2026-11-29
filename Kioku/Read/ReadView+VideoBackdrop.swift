@@ -8,9 +8,16 @@ extension ReadView {
         audioPlayback.youTubeVideoID != nil && audioPlayback.activeAudioAttachmentID != nil
     }
 
-    // The Read content hides while the lyrics view is up over the video, as the video used to cover it.
+    // The Read content hides while the lyrics view or the word view is up over the video, as the
+    // video used to cover it.
     var readContentOpacity: Double {
-        hasVideoBackdrop && audioPlayback.isShowingLyricsView ? 0 : 1
+        hasVideoBackdrop && (audioPlayback.isShowingLyricsView || audioPlayback.isShowingWordFocus) ? 0 : 1
+    }
+
+    // The word view is see-through over the video, so the lyrics view under it steps aside while it is up.
+    var lyricsViewOpacity: Double {
+        guard audioPlayback.isShowingLyricsView else { return 0 }
+        return hasVideoBackdrop && audioPlayback.isShowingWordFocus ? 0 : 1
     }
 
     // The screen's background: the plain page, or the video under the dark veil. The same backdrop sits behind the Read text and
@@ -20,7 +27,13 @@ extension ReadView {
         ZStack {
             Color(.systemBackground)
             if hasVideoBackdrop, let videoID = audioPlayback.youTubeVideoID {
-                YouTubeFollowerView(videoID: videoID, audio: audioPlayback.audioController)
+                // Fit applies only in the video layout, where its toggle is; behind Read, the lyrics
+                // and the word view the video always fills the screen.
+                YouTubeFollowerView(
+                    videoID: videoID,
+                    audio: audioPlayback.audioController,
+                    allowsFit: audioPlayback.isShowingLyricsView && audioPlayback.isVideoMode
+                )
                     .id(videoID)
                 if audioPlayback.isShowingLyricsView && audioPlayback.isVideoMode {
                     Color.clear

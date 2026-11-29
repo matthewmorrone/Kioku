@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import UIKit
 import WebKit
 
 // Owns the web view that hosts YouTube's IFrame player and keeps it a silent follower of the app's
@@ -27,6 +28,15 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
     @Published private(set) var errorCode: Int?
     // The black borders baked into the video's picture, once found; the follower zooms past them.
     @Published private(set) var bars = YouTubeVideoBars.none
+    // A tiny, recent still of the picture (black bars cut away), for the blurred fill behind a fitted
+    // video. Only kept while collectsAmbientFrames is on; nil otherwise.
+    @Published private(set) var ambientFrame: UIImage?
+    // Whether the page's frame reports become ambientFrame: on only while the video is shown fitted.
+    var collectsAmbientFrames = false {
+        didSet { if collectsAmbientFrames == false { ambientFrame = nil } }
+    }
+    // The frame grab failing is logged once, not on every report.
+    private var hasLoggedFrameFailure = false
 
     private let videoID: String
     private var videoSeconds: Double = 0
@@ -42,6 +52,10 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
         let configuration = WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
+        // Runs inside YouTube's own player frame too (not only this page), where the page's script can't reach.
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: Self.playerFrameScript, injectionTime: .atDocumentEnd, forMainFrameOnly: false
+        ))
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
         configuration.userContentController.add(self, name: "yt")
@@ -108,6 +122,7 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
         guard let body = message.body as? [String: Any], let kind = body["t"] as? String else { return }
         let value = (body["v"] as? NSNumber)?.doubleValue ?? 0
         let duration = (body["d"] as? NSNumber)?.doubleValue ?? 0
+        let text = body["s"] as? String
         Task { @MainActor in
             switch kind {
             case "ready":
@@ -122,6 +137,13 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
             case "error":
                 errorCode = Int(value)
                 AppLog.error(.audioPlayback, "[YouTubePlayer] player error \(Int(value))")
+            case "frame":
+                guard collectsAmbientFrames, let text else { return }
+                ambientFrame = Self.decodeFrame(text, cutting: bars)
+            case "frameError":
+                guard hasLoggedFrameFailure == false else { return }
+                hasLoggedFrameFailure = true
+                AppLog.error(.audioPlayback, "[YouTubePlayer] frame grab failed — \(text ?? "unknown")")
             case "time":
                 videoSeconds = value
                 videoDuration = duration
@@ -148,6 +170,50 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
     private static var embedOrigin: String {
         "https://" + (Bundle.main.bundleIdentifier ?? "kioku.app").lowercased()
     }
+
+    // The still behind a fitted video: a frame report's JPEG data URL, decoded, with the video's own
+    // black bars cut away so the blur is made of picture only. Nil when the report can't be decoded.
+    private static func decodeFrame(_ dataURL: String, cutting bars: YouTubeVideoBars) -> UIImage? {
+        guard let comma = dataURL.firstIndex(of: ","),
+              let data = Data(base64Encoded: String(dataURL[dataURL.index(after: comma)...])),
+              let image = UIImage(data: data), let cgImage = image.cgImage else { return nil }
+        guard bars.isNone == false else { return image }
+        let size = CGSize(width: cgImage.width, height: cgImage.height)
+        let content = bars.content
+        let rect = CGRect(x: content.minX * size.width, y: content.minY * size.height,
+                          width: content.width * size.width, height: content.height * size.height).integral
+        return cgImage.cropping(to: rect).map(UIImage.init(cgImage:)) ?? image
+    }
+
+    // Runs in YouTube's own player frame, where the video element lives (the host page can't reach it).
+    // Hides everything YouTube draws over the picture: the play button over a paused video, the loading
+    // spinner and the cued-video overlays, none of which controls=0 turns off. And reports a tiny JPEG
+    // of the picture five times a second while it changes, for the blurred fill behind a fitted video:
+    // drawn from the one video element, so no second player is needed and the fill never drifts.
+    private static let playerFrameScript = """
+        if (/(^|\\.)youtube(-nocookie)?\\.com$/.test(location.hostname)) {
+          var style = document.createElement('style');
+          style.textContent = '.html5-video-player > :not(.html5-video-container){display:none!important}'
+            + '.ytp-large-play-button,.ytp-pause-overlay,.ytp-spinner,.ytp-cued-thumbnail-overlay{display:none!important}';
+          (document.head || document.documentElement).appendChild(style);
+          var kiokuCanvas = document.createElement('canvas');
+          kiokuCanvas.width = 64; kiokuCanvas.height = 36;
+          var kiokuContext = kiokuCanvas.getContext('2d');
+          var kiokuLastTime = -1, kiokuFailed = false;
+          setInterval(function () {
+            var video = document.querySelector('video');
+            if (kiokuFailed || !video || video.readyState < 2 || video.currentTime === kiokuLastTime) { return; }
+            kiokuLastTime = video.currentTime;
+            try {
+              kiokuContext.drawImage(video, 0, 0, 64, 36);
+              window.webkit.messageHandlers.yt.postMessage({t: 'frame', s: kiokuCanvas.toDataURL('image/jpeg', 0.7)});
+            } catch (e) {
+              kiokuFailed = true;
+              window.webkit.messageHandlers.yt.postMessage({t: 'frameError', s: String(e)});
+            }
+          }, 200);
+        }
+        """
 
     // The page that hosts the IFrame player: chrome-less, muted once ready, and reporting back.
     private static func pageHTML(videoID: String) -> String {

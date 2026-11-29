@@ -97,7 +97,12 @@ extension ReadView {
                 // attachment exists, the tap reverts to its normal show/hide-lyrics behavior; opening
                 // the lyrics on a note with no cues yet starts alignment (autoAlignIfNeeded).
                 if audioPlayback.activeAudioAttachmentID == nil {
-                    subtitleImport.isShowingLyricSourceChoice = true
+                    // Without YouTube audio the only source is a file, so skip the one-choice dialog.
+                    if ReleaseFlags.youTubeAudio {
+                        subtitleImport.isShowingLyricSourceChoice = true
+                    } else {
+                        subtitleImport.isShowingLyricMediaPicker = true
+                    }
                 } else {
                     audioPlayback.isShowingLyricsView.toggle()
                     // How long the main thread stays busy after the tap, i.e. how late the view shows.
@@ -105,32 +110,42 @@ extension ReadView {
                     DispatchQueue.main.async { StartupTimer.mark("lyrics toggle: main thread free") }
                 }
             }
-            .onLongPressGesture(minimumDuration: 0.35) {
-                // Press and hold: open the lyrics and start the song. With no audio yet there's
-                // nothing to play, so it offers the media picker as a tap does.
-                guard lyricAlignment.isAligning == false || audioPlayback.activeAudioAttachmentID != nil else { return }
-                guard audioPlayback.activeAudioAttachmentID != nil else {
-                    subtitleImport.isShowingLyricMediaPicker = true
-                    return
-                }
-                audioPlayback.isShowingLyricsView = true
-                audioPlayback.audioController.play()
-            }
+            .modifier(TitleLyricsHoldAction(
+                showsMenu: audioPlayback.activeAudioAttachmentID != nil,
+                menu: { lyricsDestinationMenu },
+                onHoldWithoutMenu: { openSongView(.lyrics) }
+            ))
             .accessibilityLabel(lyricAlignment.isAligning ? "Aligning Lyrics" : (audioPlayback.isShowingLyricsView ? "Hide Lyrics" : "Show Lyrics"))
-            .accessibilityHint("Press and hold to open and play")
+            .accessibilityHint("Press and hold to choose Lyrics, Video or Word by Word")
             .accessibilityAddTraits(.isButton)
     }
 
-    // Opens the lyrics view in its video-only layout; shown when the note has a video.
-    var titleVideoButton: some View {
-        titleActionLabel(systemImage: "play.rectangle", foreground: .accentColor)
-            .contentShape(Capsule())
-            .onTapGesture {
-                audioPlayback.isVideoMode = true
-                audioPlayback.isShowingLyricsView = true
-            }
-            .accessibilityLabel("Show Video")
-            .accessibilityAddTraits(.isButton)
+    // The ♪'s hold menu, on the title button and the mini player alike: the views to play the song
+    // in. Video is the lyrics view's video layout, so it is offered only on a note with a video.
+    @ViewBuilder
+    var lyricsDestinationMenu: some View {
+        Button("Lyrics", systemImage: "music.note.list") { openSongView(.lyrics) }
+        if ReleaseFlags.youTubeVideoLayout && hasVideoBackdrop {
+            Button("Video", systemImage: "play.rectangle") { openSongView(.video) }
+        }
+        Button("Word by Word", systemImage: "arrow.up.left.and.arrow.down.right") { openSongView(.wordByWord) }
+    }
+
+    // Opens the song in `destination`, leaving playback as it is. With no audio yet there's nothing
+    // to show, so it offers the media picker as a tap does.
+    func openSongView(_ destination: LyricsDestination) {
+        guard lyricAlignment.isAligning == false || audioPlayback.activeAudioAttachmentID != nil else { return }
+        guard audioPlayback.activeAudioAttachmentID != nil else {
+            subtitleImport.isShowingLyricMediaPicker = true
+            return
+        }
+        switch destination {
+        case .lyrics, .video:
+            audioPlayback.isVideoMode = destination == .video
+            audioPlayback.isShowingLyricsView = true
+        case .wordByWord:
+            audioPlayback.isShowingWordFocus = true
+        }
     }
 
     // Tap opens the segment list; long-press lists the note's changes from default segmentation

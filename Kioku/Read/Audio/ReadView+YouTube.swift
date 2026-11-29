@@ -10,7 +10,7 @@ extension ReadView {
     // shared alignment-failure alert, and a failed first import leaves the note without the video.
     @MainActor
     func addYouTubeVideo(from link: String, useCaptions: Bool? = nil, replaceAudio: Bool? = nil) async {
-        guard lyricAlignment.isAligning == false else { return }
+        guard ReleaseFlags.youTubeVideo, lyricAlignment.isAligning == false else { return }
         guard let videoID = YouTubeVideoID.parse(link) else {
             lyricAlignment.errorMessage = "That doesn't look like a YouTube link."
             return
@@ -18,7 +18,7 @@ extension ReadView {
         flushPendingNotePersistenceIfNeeded()
         // An empty note is offered the video's own captions as its text before anything else runs.
         // `useCaptions` is nil on the first pass and carries the user's answer on the resumed one.
-        if document.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if ReleaseFlags.youTubeCaptions, document.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             if useCaptions == nil {
                 lyricAlignment.isAligning = true
                 lyricAlignment.progressMessage = "Looking for captions…"
@@ -52,8 +52,9 @@ extension ReadView {
 
         // A note that already has audio is asked whether the video's own audio should replace it
         // (re-aligning the lyrics, so the video stays in step) or the video should just play along.
+        // Without YouTube audio it always plays along.
         if audioPlayback.activeAudioAttachmentID != nil {
-            switch replaceAudio {
+            switch ReleaseFlags.youTubeAudio ? replaceAudio : false {
             case nil:
                 subtitleImport.youTubeReplaceLink = link
                 subtitleImport.isShowingYouTubeReplaceChoice = true
@@ -66,6 +67,8 @@ extension ReadView {
             }
         }
 
+        // Past here the video's audio becomes the note's audio.
+        guard ReleaseFlags.youTubeAudio else { return }
         lyricAlignment.isAligning = true
         subtitleImport.isCancellingAlignment = false
         subtitleImport.alignmentCancellationToken.reset()

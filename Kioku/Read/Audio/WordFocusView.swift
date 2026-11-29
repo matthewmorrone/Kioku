@@ -44,6 +44,8 @@ struct WordFocusView: View {
     var onOpenBreakdown: (Int) -> Void = { _ in }
     var onOpenWordDetail: (Int, String) -> Void = { _, _ in }
     let onDismiss: () -> Void
+    // True when the note's video plays behind this view (the Read backdrop), so it draws no page of its own.
+    var showsVideoBehind = false
 
     @State private var words: [WordFocusWord] = []
     // Short meanings by word id, filled for the words on screen ("" = none), so body never queries the dictionary.
@@ -68,7 +70,9 @@ struct WordFocusView: View {
     var body: some View {
         let active = activeIndex
         ZStack {
-            Color(.systemBackground).ignoresSafeArea()
+            if showsVideoBehind == false {
+                Color(.systemBackground).ignoresSafeArea()
+            }
             VStack(spacing: 0) {
                 HStack(spacing: 8) {
                     if words.indices.contains(active) {

@@ -25,14 +25,14 @@ enum LyricBubbleRules {
         "urging emphasis": "!"
     ]
 
-    // Sentence-ending labels: checked before the replacements, so a sentence-ending の is never "of".
+    // Sentence-ending labels: checked before the replacements, so a sentence-ending の is never "'s".
     static let endingWords: Set<String> = ["ending", "explanatory", "emphatic", "emphasis"]
 
     // Phrases or words in a meaning that mean it is a replaced label, with the text said instead.
     static let replacements: [(label: String, text: String)] = [
         ("seeking agreement", "right?"),
-        ("possessive", "of"),
-        ("attributive", "of")
+        ("possessive", "'s"),
+        ("attributive", "'s")
     ]
 
     // Words that mark a meaning as a bare grammar label.

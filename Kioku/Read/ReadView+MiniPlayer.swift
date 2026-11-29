@@ -3,8 +3,9 @@ import SwiftUI
 // The minimized "now playing" control: takes over the title row's lyrics (♪) button slot
 // (ReadView+TitleView.swift) once a note's audio has actually started and the full-screen
 // lyrics overlay (LyricsView) is dismissed — otherwise pausing, resuming, or seeing where
-// playback is means reopening the whole karaoke view. The ♪ button reopens it; press and hold
-// on play/pause or ♪ stops playback and puts the plain ♪ button back.
+// playback is means reopening the whole karaoke view. The ♪ button reopens it, and its hold menu
+// picks the view (the same menu as the plain ♪); press and hold on play/pause stops playback and
+// puts the plain ♪ button back.
 extension ReadView {
     // Playing-but-hidden, or paused mid-track but hidden — either way there's something to
     // resume/scrub. An attachment that's never been started (currentTimeMs still 0) has nothing
@@ -15,7 +16,7 @@ extension ReadView {
             && audioPlayback.hasPlaybackProgress
     }
 
-    // Press and hold on the mini player's play or ♪ button: ends playback. Stopping rewinds to the
+    // Press and hold on the mini player's play button: ends playback. Stopping rewinds to the
     // start, so isShowingLyricsMiniPlayer turns false and the title row gets its ♪ button back.
     // Not on the scrubber, whose drag a long-press menu would fight.
     @ViewBuilder
@@ -69,7 +70,7 @@ extension ReadView {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Reopen lyrics")
-            .contextMenu { lyricsMiniPlayerStopMenu }
+            .contextMenu { lyricsDestinationMenu }
         }
         .padding(.horizontal, 10)
         .frame(height: titleButtonSide)

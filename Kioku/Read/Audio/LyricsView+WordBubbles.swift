@@ -116,7 +116,7 @@ extension LyricsView {
     // What a word's bubble says for its dictionary or breakdown meaning. A meaning that only names a
     // grammar role ("indicates the subject of a sentence", "nominalizes verbs") says nothing about
     // the word, so it gets no bubble, unless the meaning has a one-word alternative; the possessive
-    // role reads as "of". Any other meaning is shortened (shortGloss). Nil when there is nothing to say.
+    // role reads as "'s". Any other meaning is shortened (shortGloss). Nil when there is nothing to say.
     static func bubbleText(for definition: String) -> String? {
         switch LyricBubbleRules.verdict(for: definition) {
         case .replace(let text): return text
