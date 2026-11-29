@@ -15,4 +15,26 @@ struct KanjiInfo: Identifiable {
     let onReadings: [String]
     let kunReadings: [String]
     let meanings: [String]
+
+    // On'yomi as shown on screen: folded to hiragana (KANJIDIC2 stores them as katakana) and
+    // merged like the kun readings below.
+    var displayOnReadings: [String] {
+        Self.mergedPositionalReadings(onReadings.map(KanaNormalizer.katakanaToHiragana))
+    }
+
+    // Kun'yomi as shown on screen, merged so a reading appears once.
+    var displayKunReadings: [String] {
+        Self.mergedPositionalReadings(kunReadings)
+    }
+
+    // Drops KANJIDIC2's position hyphens ("-あがる" only after another element, "うわ-" only before
+    // one) and the duplicates that leaves, keeping first-seen order. Beside the plain form the
+    // hyphenated one reads as the same reading listed twice.
+    static func mergedPositionalReadings(_ readings: [String]) -> [String] {
+        var seen = Set<String>()
+        return readings.compactMap { reading in
+            let bare = reading.trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+            return bare.isEmpty == false && seen.insert(bare).inserted ? bare : nil
+        }
+    }
 }

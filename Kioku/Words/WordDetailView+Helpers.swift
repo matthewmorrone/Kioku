@@ -603,12 +603,11 @@ extension WordDetailView {
             }
 
             if info.onReadings.isEmpty == false {
-                // Display-time fold to hiragana (KANJIDIC2 stores on'yomi as katakana).
-                // Matches the KanjiDetailView "On'yomi" section; source data unchanged.
-                readingChipRow(label: "ON", readings: info.onReadings.map(KanaNormalizer.katakanaToHiragana))
+                // Hiragana, hyphens merged: the same list KanjiDetailView shows.
+                readingChipRow(label: "ON", readings: info.displayOnReadings)
             }
             if info.kunReadings.isEmpty == false {
-                readingChipRow(label: "KUN", readings: info.kunReadings)
+                readingChipRow(label: "KUN", readings: info.displayKunReadings)
             }
         }
         .padding(.vertical, 4)

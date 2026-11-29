@@ -55,12 +55,9 @@ struct KanjiDetailView: View {
 
                 if info.onReadings.isEmpty == false {
                     Section("On'yomi") {
-                        // Display-time katakana→hiragana fold: KANJIDIC2 stores on'yomi as
-                        // katakana (per dictionary convention), but the user prefers both on
-                        // and kun readings shown in hiragana. The source data stays canonical;
-                        // only the rendered string is folded. KanaNormalizer is the same helper
-                        // used for furigana rendering of on'yomi.
-                        readingChipFlow(info.onReadings.map(KanaNormalizer.katakanaToHiragana))
+                        // Hiragana with position hyphens merged (KanjiInfo.displayOnReadings);
+                        // the source data stays canonical katakana.
+                        readingChipFlow(info.displayOnReadings)
                     }
                 }
 
@@ -69,7 +66,7 @@ struct KanjiDetailView: View {
                         // Kun'yomi often carries a `.` separating the kanji stem from the
                         // okurigana (e.g. た.べる) — kept verbatim in each chip because the
                         // dot is the actual learner-facing convention, not a decorator.
-                        readingChipFlow(info.kunReadings)
+                        readingChipFlow(info.displayKunReadings)
                     }
                 }
 
