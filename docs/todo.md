@@ -254,3 +254,5 @@ the next. Check the code first in case part of one already exists.
   JMdict's vt/vi tags (RelatedWordsOrganizer already groups related words on the word page).
 - **Sound-word collection** — a page of the onomatopoeia/mimetic words (JMdict on-mim) found in the
   user's notes, each with its feel and the lines it came from.
+- **Automatic backups** — a full backup (Settings/AppBackupDocument) saved to iCloud Drive or Files daily or
+  weekly, keeping the last few. Backup and restore exist but only run by hand.
