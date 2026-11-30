@@ -343,7 +343,7 @@ extension SurfaceSheetViewController {
         middleContentContainer.backgroundColor = .secondarySystemBackground
         middleContentContainer.layer.cornerRadius = 10
         // The definitions are the link to the word's detail page; long-press offers the line's
-        // lyrics/breakdown jumps. Buttons inside (chips, candidates) take their own taps first.
+        // Explain Line and lyrics/breakdown jumps. Buttons inside (chips, candidates) take their own taps first.
         middleContentTapRecognizer = UITapGestureRecognizer(target: self, action: #selector(handleMiddleContentTap))
         middleContentTapRecognizer.delegate = self
         middleContentContainer.addGestureRecognizer(middleContentTapRecognizer)
@@ -567,15 +567,32 @@ extension SurfaceSheetViewController: UIContextMenuInteractionDelegate, UIGestur
         openWordDetail()
     }
 
-    // The definitions' long-press menu: jump to this line in the note's lyrics view or breakdown,
-    // whichever the note has. Built per press so the actions target the segment shown now.
+    // The definitions' long-press menu: explain this line, and jump to it in the note's lyrics view
+    // or breakdown, whichever the note has. Built per press so the actions target the segment shown now.
     func contextMenuInteraction(
         _ interaction: UIContextMenuInteraction,
         configurationForMenuAtLocation location: CGPoint
     ) -> UIContextMenuConfiguration? {
+        var actions: [UIAction] = []
+        if let explainLine = sheet?.explainLineHandler {
+            actions.append(UIAction(title: "Explain Line", image: UIImage(systemName: "text.bubble")) { _ in
+                DispatchQueue.main.async { explainLine() }
+            })
+        }
         let destinations = sheet?.sheetLineDestinationsProvider?() ?? []
-        guard destinations.isEmpty == false, let openLineIn = sheet?.sheetOpenLineIn else { return nil }
-        let actions: [UIAction] = destinations.compactMap { destination in
+        if let openLineIn = sheet?.sheetOpenLineIn {
+            actions += lineDestinationActions(destinations, openLineIn: openLineIn)
+        }
+        guard actions.isEmpty == false else { return nil }
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in UIMenu(children: actions) }
+    }
+
+    // One menu action per place the line can be opened in.
+    private func lineDestinationActions(
+        _ destinations: [ReadNoteDestination],
+        openLineIn: @escaping (ReadNoteDestination) -> Void
+    ) -> [UIAction] {
+        destinations.compactMap { destination in
             switch destination {
             case .lyrics:
                 return UIAction(title: "Open Line in Lyrics", image: UIImage(systemName: "music.mic")) { _ in
@@ -589,7 +606,5 @@ extension SurfaceSheetViewController: UIContextMenuInteractionDelegate, UIGestur
                 return nil
             }
         }
-        guard actions.isEmpty == false else { return nil }
-        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in UIMenu(children: actions) }
     }
 }

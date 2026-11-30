@@ -502,6 +502,11 @@ extension ReadView {
                 onFinish: { readSheets.isShowingLearnSpelling = false }
             )
         }
+        .sheet(isPresented: $readSheets.isShowingLineExplanation) {
+            LineExplanationView(line: readSheets.lineExplanationText, noteID: document.activeNoteID)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         .sheet(isPresented: $readSheets.isShowingTextConversion) {
             TextConversionSheet(
                 proposals: $readSheets.textConversionProposals,

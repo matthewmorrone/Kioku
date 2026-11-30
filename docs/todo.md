@@ -214,8 +214,6 @@ the next. Check the code first in case part of one already exists.
 - **Grammar index** — a page listing every grammar pattern the deinflector finds in the user's notes
   (InflectionFormNames / deinflection-grammar.json names), each with a short explanation and the lines where
   it occurs. Data-driven from the grammar table; no hand-made pattern list.
-- **"Explain this line" outside songs** — the song breakdown's per-line explanation (Learn/Songs,
-  SongBreakdownService) offered for any line of any note: grammar and nuance on request.
 - **Live camera lookup** — point the camera at text and tap words in the live picture to look them up
   (VisionKit/DataScannerViewController). Photo OCR and LookUpTextInImageIntent exist; the live view doesn't.
 - **Read-along for any note** — text-to-speech reads a note aloud with word-by-word highlighting like lyrics,

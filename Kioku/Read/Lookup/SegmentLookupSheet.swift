@@ -106,6 +106,9 @@ final class SegmentLookupSheet: NSObject, UIPopoverPresentationControllerDelegat
     var compositeGlossTask: Task<Void, Never>?
     // Opens the Learn Spelling form for a surface with no dictionary entry (supplied by the read view).
     var learnSpellingHandler: (@MainActor (String) -> Void)?
+    // Opens the Explain Line sheet for the selected word's line (the definitions' long-press menu);
+    // nil leaves the menu item out.
+    var explainLineHandler: (@MainActor () -> Void)?
     // Provides the minimal dictionary entry needed to render visible senses for the current segment.
     var sheetDictionaryEntryProvider: (() -> DictionaryEntry?)?
     var currentSheetDictionaryEntry: DictionaryEntry? = nil

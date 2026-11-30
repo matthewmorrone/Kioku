@@ -55,10 +55,7 @@ extension ReadView {
             // song breakdown when there is one. Reads the selection at call time, so a word reached
             // with the sheet's previous/next arrows gets its own line.
             SegmentLookupSheet.shared.glossGuessProvider = { surface in
-                let location = segmentSelection.selectedSegmentLocation ?? tappedSegmentLocation
-                let text = document.text as NSString
-                let lineRange = text.lineRange(for: NSRange(location: min(location, text.length), length: 0))
-                let line = text.substring(with: lineRange).trimmingCharacters(in: .whitespacesAndNewlines)
+                let line = selectedLineText(fallbackLocation: tappedSegmentLocation)
                 let breakdownWords = document.activeNoteID
                     .flatMap { songBreakdownStore.breakdown(forNoteID: $0) }?
                     .lines.flatMap(\.words) ?? []
@@ -86,6 +83,15 @@ extension ReadView {
                         return nil
                     }
                 }.value
+            }
+            // Explain Line closes the lookup sheet and asks the model about the selected word's line.
+            SegmentLookupSheet.shared.explainLineHandler = {
+                let line = selectedLineText(fallbackLocation: tappedSegmentLocation)
+                guard line.isEmpty == false else { return }
+                SegmentLookupSheet.shared.dismissPopover {
+                    readSheets.lineExplanationText = line
+                    readSheets.isShowingLineExplanation = true
+                }
             }
             // Learn Spelling closes the lookup sheet and opens the form for the word.
             SegmentLookupSheet.shared.learnSpellingHandler = { surface in
@@ -321,5 +327,14 @@ extension ReadView {
     func resolvedDictionaryEntryForCurrentSelectedSegment() -> DictionaryEntry? {
         guard let surface = currentSelectedSurface() else { return nil }
         return resolvedDictionaryEntry(forSurface: surface)
+    }
+
+    // The note line holding the selected word (or `fallbackLocation` when nothing is selected),
+    // trimmed. Read at call time, so a word reached with the sheet's arrows gives its own line.
+    func selectedLineText(fallbackLocation: Int) -> String {
+        let location = segmentSelection.selectedSegmentLocation ?? fallbackLocation
+        let text = document.text as NSString
+        let lineRange = text.lineRange(for: NSRange(location: min(location, text.length), length: 0))
+        return text.substring(with: lineRange).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
