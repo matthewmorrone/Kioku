@@ -53,6 +53,7 @@ jobs:
             -project Kioku.xcodeproj \
             -scheme Kioku \
             -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+            -only-testing:KiokuUITests/ListingScreenshotsUITests \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO
 

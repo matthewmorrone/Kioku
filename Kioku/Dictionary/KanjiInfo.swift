@@ -30,7 +30,7 @@ struct KanjiInfo: Identifiable {
     // Drops KANJIDIC2's position hyphens ("-あがる" only after another element, "うわ-" only before
     // one) and the duplicates that leaves, keeping first-seen order. Beside the plain form the
     // hyphenated one reads as the same reading listed twice.
-    static func mergedPositionalReadings(_ readings: [String]) -> [String] {
+    nonisolated static func mergedPositionalReadings(_ readings: [String]) -> [String] {
         var seen = Set<String>()
         return readings.compactMap { reading in
             let bare = reading.trimmingCharacters(in: CharacterSet(charactersIn: "-"))
