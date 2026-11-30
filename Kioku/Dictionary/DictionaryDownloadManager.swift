@@ -46,8 +46,8 @@ final class DictionaryDownloadManager {
     // whatever tag is pinned here if the local Resources/dictionary.sqlite doesn't hash-match
     // it — so editing dictionary.sqlite locally without bumping this pin first gets silently
     // reverted on the very next build.
-    nonisolated static let releaseTag = "dictionary-v19"
-    nonisolated static let expectedSHA256 = "17d6c89f8d98cedb901f37b9189b3b72599b0928043046abafb732aa5a9acaac"
+    nonisolated static let releaseTag = "dictionary-v20"
+    nonisolated static let expectedSHA256 = "ef103eff2a940070aa3f330562fd0c22baf7b951127f3036ee471b8fadcd03e5"
 
     // Debug builds follow this moving release instead of the pin, so a dictionary rebuilt on the
     // Mac reaches the developer's phone without a new pinned version: scripts/

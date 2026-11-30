@@ -6,7 +6,7 @@ import Foundation
 enum ReleaseFlags {
     // Master switch for everything YouTube. Off hides every piece below, whatever its own switch says,
     // and leaves saved video ids on their notes without ever showing them.
-    static let youTube = true
+    static let youTube = false
 
     // The YouTube pieces, each built on the ones above it.
     // A note with audio takes a pasted link; its video plays muted behind Read and the lyrics, black
