@@ -46,6 +46,11 @@ final class ListingScreenshotsUITests: KiokuUITestCase {
         sleep(2)
         shoot(app, "listing-05-handwriting")
 
+        // The handwriting pad covers the tab bar; the results list dismisses it when scrolled.
+        let window = app.windows.firstMatch
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+            .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+        XCTAssertTrue(wait(for: app.tabBars.buttons["Learn"], toMatch: "hittable == true", timeout: 15), "keyboard still covers the tab bar")
         selectTab(app, "Learn")
         let start = app.buttons["Start Flashcards"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 30), "Flashcards start screen missing")
