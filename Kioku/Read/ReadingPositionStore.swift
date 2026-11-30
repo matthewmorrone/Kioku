@@ -8,13 +8,13 @@ enum ReadingPositionStore {
     private static let key = "read.resumeLocationByNote.v1"
 
     // The saved place in `noteID`, or nil when the note was last left at its top.
-    static func location(for noteID: UUID?, in defaults: UserDefaults = .standard) -> Int? {
+    nonisolated static func location(for noteID: UUID?, in defaults: UserDefaults = .standard) -> Int? {
         guard let noteID else { return nil }
         return (defaults.dictionary(forKey: key) as? [String: Int])?[noteID.uuidString]
     }
 
     // Records where the reader is in `noteID`; the top of the note (0) clears the entry.
-    static func setLocation(_ location: Int, for noteID: UUID?, in defaults: UserDefaults = .standard) {
+    nonisolated static func setLocation(_ location: Int, for noteID: UUID?, in defaults: UserDefaults = .standard) {
         guard let noteID else { return }
         var positions = (defaults.dictionary(forKey: key) as? [String: Int]) ?? [:]
         let current = positions[noteID.uuidString]
