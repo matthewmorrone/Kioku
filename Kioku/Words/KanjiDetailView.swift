@@ -2,7 +2,8 @@ import SwiftUI
 
 // Presents the full KANJIDIC2 record for one kanji literal — every meaning, all readings,
 // learner metadata, radical/frequency, and a list of common words containing this character.
-// Owned by WordDetailView; presented as a sheet from a tap on the inline kanji row.
+// Owned by WordDetailView; presented as a sheet from a tap on the inline kanji row. The toolbar's
+// pencil opens KanjiWritingPracticeView for this kanji.
 struct KanjiDetailView: View {
     let info: KanjiInfo
     let dictionaryStore: DictionaryStore?
@@ -18,6 +19,8 @@ struct KanjiDetailView: View {
     // Set when the user taps a common-word row; drives the nested WordDetailView sheet.
     // SavedWord is Identifiable by canonicalEntryID, so .sheet(item:) works directly on it.
     @State private var selectedCommonWord: SavedWord? = nil
+    // Drives the writing-practice sheet for this kanji.
+    @State private var isPracticingWriting = false
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var savedKanjiStore: SavedKanjiStore
     @EnvironmentObject private var wordListsStore: WordListsStore
@@ -170,8 +173,21 @@ struct KanjiDetailView: View {
                     .contextMenu { listAssignmentMenu }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        isPracticingWriting = true
+                    } label: {
+                        Image(systemName: "pencil.and.scribble")
+                    }
+                    .accessibilityLabel("Practice Writing")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
                 }
+            }
+            .sheet(isPresented: $isPracticingWriting) {
+                KanjiWritingPracticeView(info: info, strokes: strokes)
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
             }
             .task { await loadWords() }
         }

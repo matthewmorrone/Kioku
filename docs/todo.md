@@ -203,9 +203,6 @@ with the cv harness before shipping (10-fold sign test, not held2k moves of a fe
 Agreed with the user 2026-11-29, in no set order. Build one at a time, each checked on the phone before
 the next. Check the code first in case part of one already exists.
 
-- **Kanji writing practice** — a Learn activity: show a meaning/reading, the user writes the kanji, the
-  handwriting model used by search (Words/HandwritingInputView) judges it, and the stroke-order data behind
-  StrokeOrderAnimationView shows the right strokes on a miss. Pool: saved kanji (SavedKanjiStore).
 - **Start a note from a song playing nearby** — ShazamKit identifies it; a note is started with the title and
   artist (lyrics via the existing import paths). Audio still has to be added by the user: Apple Music tracks
   are DRM-protected and can't be aligned.

@@ -192,48 +192,21 @@ struct HandwritingInputView: View {
         }
     }
 
-    // Loads the bundled Tegaki Japanese model once. Surfaces a user-facing error if the file is
-    // missing — typically because the dev didn't drop handwriting-ja.model into Resources/.
+    // Loads the bundled Tegaki Japanese model once; a missing or unreadable model shows its reason
+    // in the candidate strip.
     private func loadRecognizer() {
-        guard let url = Bundle.main.url(forResource: "handwriting-ja", withExtension: "model") else {
-            initError = "Handwriting model not found in app bundle. See data-manifest.json for the Tegaki download command."
-            return
-        }
         do {
-            recognizer = try Recognizer(
-                modelURL: url,
-                canvasSize: Recognizer.Size(cgSize: canvasSize)
-            )
+            recognizer = try HandwritingRecognition.loadRecognizer(canvasSize: canvasSize)
         } catch {
-            initError = "Could not load handwriting model: \(error.localizedDescription)"
+            AppLog.error(.dictionary, "handwriting model unavailable — \(error.localizedDescription)")
+            initError = error.localizedDescription
         }
     }
 
-    // Converts the PKDrawing into Zinnia strokes (lossy down-sampling preserves shape but drops
-    // the fine bezier detail PencilKit captures, which Zinnia doesn't use), then classifies.
+    // Classifies the drawing so far into the candidate strip.
     private func recognize() {
         guard let recognizer else { return }
-        recognizer.canvasSize = Recognizer.Size(cgSize: canvasSize)
-
-        var zinniaStrokes: [Stroke] = []
-        for pkStroke in drawing.strokes {
-            var stroke = Stroke()
-            // PKStrokePath sampling: stride through interpolation parameters to get ~30 points
-            // per stroke regardless of stroke length. Anything denser is wasted on Zinnia.
-            let path = pkStroke.path
-            let count = path.count
-            guard count > 0 else { continue }
-            let sampleCount = min(max(count, 4), 30)
-            for i in 0..<sampleCount {
-                let t = Double(i) / Double(max(sampleCount - 1, 1))
-                let idx = Int(Double(count - 1) * t)
-                let point = path.interpolatedLocation(at: CGFloat(idx))
-                stroke.add(point: point)
-            }
-            zinniaStrokes.append(stroke)
-        }
-
-        results = recognizer.classify(strokes: zinniaStrokes, maxResults: 20)
+        results = HandwritingRecognition.classify(drawing, with: recognizer, canvasSize: canvasSize)
     }
 }
 
