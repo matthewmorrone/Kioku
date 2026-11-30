@@ -5,7 +5,7 @@ import Foundation
 // scroll offset or other layout state — and kept apart from the note itself, which must not carry
 // rendering state. An offset past the end of an edited note is clamped by the reader.
 enum ReadingPositionStore {
-    private static let key = "read.resumeLocationByNote.v1"
+    nonisolated private static let key = "read.resumeLocationByNote.v1"
 
     // The saved place in `noteID`, or nil when the note was last left at its top.
     nonisolated static func location(for noteID: UUID?, in defaults: UserDefaults = .standard) -> Int? {
