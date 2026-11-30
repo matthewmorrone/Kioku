@@ -173,6 +173,9 @@ struct ContentView: View {
             if let firstSample = SampleNote.seedIfNeeded(into: notesStore).first {
                 lastActiveNoteID = firstSample.id.uuidString
             }
+            if let seeded = UITestNoteSeeder.seedIfRequested(into: notesStore) {
+                lastActiveNoteID = seeded.uuidString
+            }
             restoreLastActiveNote()
             syncSpotlight()
             TourCoordinator.shared.startIfUnseen(selectedTab)
