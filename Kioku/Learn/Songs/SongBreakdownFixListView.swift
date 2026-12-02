@@ -51,22 +51,32 @@ struct SongBreakdownFixListView: View {
     // One suggestion: what kind it is, the line, before → after, and its buttons.
     private func row(_ item: SongBreakdownFixItem) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(kindLabel(item.fix.kind))
+            Text("\(kindLabel(item.fix.kind)) · Line \(item.lineIndex)")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
             Text(item.lineText)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(before(item.fix))
-                    .strikethrough(item.fix.kind == .typo)
+            HStack(alignment: .bottom, spacing: 8) {
+                if item.fix.kind == .reading {
+                    SongFixRubyText(markup: item.fix.original)
+                } else {
+                    Text(before(item.fix))
+                        .strikethrough(item.fix.kind == .typo)
+                        .font(.title3)
+                }
                 Image(systemName: "arrow.right")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Text(after(item.fix))
-                    .fontWeight(.semibold)
+                    .padding(.bottom, 6)
+                if item.fix.kind == .reading {
+                    SongFixRubyText(markup: item.fix.replacement)
+                } else {
+                    Text(after(item.fix))
+                        .fontWeight(.semibold)
+                        .font(.title3)
+                }
             }
-            .font(.title3)
             if failedIDs.contains(item.id) {
                 Text("Couldn't apply this: the note no longer has this text, or the change isn't allowed there.")
                     .font(.caption)
@@ -99,7 +109,7 @@ struct SongBreakdownFixListView: View {
     // The fix's left side: the word and its current reading, the current word breaks, or the text.
     private func before(_ fix: SongLineFix) -> String {
         switch fix.kind {
-        case .reading: return "\(fix.originalSurface) \(fix.originalReading)"
+        case .reading: return fix.original
         case .split: return fix.originalWords.joined(separator: " | ")
         case .typo: return fix.originalSurface
         }
@@ -108,7 +118,7 @@ struct SongBreakdownFixListView: View {
     // The fix's right side, in the same form as `before`.
     private func after(_ fix: SongLineFix) -> String {
         switch fix.kind {
-        case .reading: return fix.replacementReading
+        case .reading: return fix.replacement
         case .split: return fix.replacementWords.joined(separator: " | ")
         case .typo: return fix.replacementSurface
         }
