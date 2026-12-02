@@ -320,7 +320,7 @@ extension SegmentLookupSheet {
 
         // What the whole form means (言いたくない → to not want to say), above the lemma's senses.
         if let surface {
-            addCompositeGloss(for: surface, primarySense: visibleSenses[0], to: middleContentStack, parent: parent)
+            addCompositeGloss(for: surface, primarySense: visibleSenses[0], to: middleContentStack)
         }
 
         // A form built from several words (起こる + そう, 消える + ゆく) shows each word with its

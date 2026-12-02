@@ -234,10 +234,6 @@ extension SegmentLookupSheet {
         guessedGlossSurface = nil
         guessedGloss = nil
         guessedGlossIsSpelling = false
-        compositeGlossTask?.cancel()
-        compositeGlossTask = nil
-        compositeGlossKey = nil
-        compositeGloss = nil
         sheetDictionaryEntryProvider = nil
         sheetIsSavedProvider = nil
         sheetSaveToggle = nil

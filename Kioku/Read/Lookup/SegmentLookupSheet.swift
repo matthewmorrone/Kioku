@@ -98,12 +98,6 @@ final class SegmentLookupSheet: NSObject, UIPopoverPresentationControllerDelegat
     // katakanaSpellingGuess, supplied by the read view): カステイラ → カステラ. Tried before the AI guess.
     var spellingGuessProvider: (@MainActor (String) async -> SpellingSuggestion?)?
     var glossGuessTask: Task<Void, Never>?
-    // The whole-form meaning of an inflected or helper-word form (CompositeGlossGuesser): the
-    // surface and lemma line it belongs to, its result (nil while pending or when there is none),
-    // and the request in flight.
-    var compositeGlossKey: String?
-    var compositeGloss: String?
-    var compositeGlossTask: Task<Void, Never>?
     // Opens the Learn Spelling form for a surface with no dictionary entry (supplied by the read view).
     var learnSpellingHandler: (@MainActor (String) -> Void)?
     // Opens the Explain Line sheet for the selected word's line (the definitions' long-press menu);
