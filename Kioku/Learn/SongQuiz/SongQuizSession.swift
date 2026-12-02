@@ -65,6 +65,8 @@ final class SongQuizSession: ObservableObject {
             return
         }
         let songQuestions = await SongQuizQuestionService.questions(for: note, breakdown: breakdown)
+        // Left while the questions were being written: stop here instead of starting the song.
+        guard Task.isCancelled == false else { return }
         var generator = SystemRandomNumberGenerator()
         stops = SongQuizBuilder.stops(lines: lines, ranges: ranges, songQuestions: songQuestions, using: &generator)
         guard stops.isEmpty == false else {

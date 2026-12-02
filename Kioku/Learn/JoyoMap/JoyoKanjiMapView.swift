@@ -12,6 +12,8 @@ struct JoyoKanjiMapView: View {
 
     @State private var kanji: [JoyoKanji] = []
     @State private var progress: JoyoKanjiProgress?
+    // True while a drag is under way and just after it ends; tile taps are ignored meanwhile.
+    @State private var isSwiping = false
     @State private var isLoading = true
     @State private var presentedKanjiInfo: KanjiInfo?
 
@@ -67,6 +69,15 @@ struct JoyoKanjiMapView: View {
                 }
                 .padding(.horizontal)
             }
+            // Marks any drag past a few points as a swipe until just after it ends, so the tap that
+            // would otherwise fire when the finger lifts is ignored.
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 8)
+                    .onChanged { _ in isSwiping = true }
+                    .onEnded { _ in
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { isSwiping = false }
+                    }
+            )
         }
     }
 
@@ -99,16 +110,19 @@ struct JoyoKanjiMapView: View {
 
     // A kanji tile, coloured by standing; tapping opens the kanji's page.
     private func tile(_ item: JoyoKanji, standing: JoyoKanjiStanding) -> some View {
-        Button {
-            openKanji(item.literal)
-        } label: {
-            Text(item.literal)
-                .font(.system(size: 20))
-                .foregroundStyle(standing == .unseen ? Color.secondary : Color.primary)
-                .frame(maxWidth: .infinity, minHeight: 36)
-                .background(RoundedRectangle(cornerRadius: 6).fill(fill(for: standing)))
-        }
-        .buttonStyle(.plain)
+        // A tap gesture rather than a Button, ignored while a swipe is in progress: the Learn pager's
+        // page swipe began on a tile and a Button fired on release, opening a kanji by accident.
+        Text(item.literal)
+            .font(.system(size: 20))
+            .foregroundStyle(standing == .unseen ? Color.secondary : Color.primary)
+            .frame(maxWidth: .infinity, minHeight: 36)
+            .background(RoundedRectangle(cornerRadius: 6).fill(fill(for: standing)))
+            .contentShape(RoundedRectangle(cornerRadius: 6))
+            .onTapGesture {
+                guard isSwiping == false else { return }
+                openKanji(item.literal)
+            }
+            .accessibilityAddTraits(.isButton)
         .accessibilityLabel("\(item.literal), \(standing == .known ? "known" : standing == .seen ? "seen" : "not seen yet")")
     }
 

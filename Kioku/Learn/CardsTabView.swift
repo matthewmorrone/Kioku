@@ -1,7 +1,7 @@
 import SwiftUI
 
 // The swipeable pages in the Learn tab: Flashcards, Multiple Choice, Matching, Fill in the Blank,
-// Cloze, Song Quiz, the kana chart, the Jōyō kanji map, Sound Words, and Learn Next. `LearnPagerView`'s persisted page index clamps on read, so a stale
+// Cloze, Song Quiz, the kana chart, the Jōyō kanji map, and Learn Next. `LearnPagerView`'s persisted page index clamps on read, so a stale
 // index saved under a different page count snaps back into range on next launch without crashing.
 enum LearnPage: Int, CaseIterable, Identifiable {
     case flashcards
@@ -12,7 +12,6 @@ enum LearnPage: Int, CaseIterable, Identifiable {
     case songQuiz
     case kanaChart
     case joyoMap
-    case soundWords
     case learnNext
     var id: Int { rawValue }
 }
@@ -104,46 +103,66 @@ struct LearnPagerView: View {
         LearnPage.allCases[clampedIndex(pageIndex)]
     }
 
+    // One page's slot in the pager row. Only the page on screen and its two neighbours are built, so
+    // opening the Learn tab does not construct all ten activity screens; the others are empty
+    // placeholders of the same width, which keeps every page at its fixed offset in the row.
+    @ViewBuilder
+    private func mounted<Content: View>(_ page: LearnPage, width: CGFloat, @ViewBuilder content: () -> Content) -> some View {
+        if abs(page.rawValue - clampedIndex(pageIndex)) <= 1 {
+            content().frame(width: width)
+        } else {
+            Color.clear.frame(width: width)
+        }
+    }
+
     var body: some View {
         GeometryReader { geo in
             let width = geo.size.width
 
             HStack(spacing: 0) {
-                FlashcardsView(
-                    dictionaryStore: dictionaryStore,
-                    segmenter: segmenter,
-                    surfaceReadingData: surfaceReadingData,
-                    kanjiReadingFallback: kanjiReadingFallback
-                )
-                    .frame(width: width)
+                mounted(.flashcards, width: width) {
+                    FlashcardsView(
+                        dictionaryStore: dictionaryStore,
+                        segmenter: segmenter,
+                        surfaceReadingData: surfaceReadingData,
+                        kanjiReadingFallback: kanjiReadingFallback
+                    )
+                }
                     .onPreferenceChange(CardsPageDotsHiddenPreferenceKey.self) { dotsHiddenByPage[.flashcards] = $0 }
                     .onPreferenceChange(CardsStudySessionActivePreferenceKey.self) { sessionActiveByPage[.flashcards] = $0 }
-                MultipleChoiceView(dictionaryStore: dictionaryStore, segmenter: segmenter)
-                    .frame(width: width)
+                mounted(.multipleChoice, width: width) {
+                    MultipleChoiceView(dictionaryStore: dictionaryStore, segmenter: segmenter)
+                }
                     .onPreferenceChange(CardsPageDotsHiddenPreferenceKey.self) { dotsHiddenByPage[.multipleChoice] = $0 }
                     .onPreferenceChange(CardsStudySessionActivePreferenceKey.self) { sessionActiveByPage[.multipleChoice] = $0 }
-                MatchingView(dictionaryStore: dictionaryStore)
-                    .frame(width: width)
+                mounted(.matching, width: width) {
+                    MatchingView(dictionaryStore: dictionaryStore)
+                }
                     .onPreferenceChange(CardsPageDotsHiddenPreferenceKey.self) { dotsHiddenByPage[.matching] = $0 }
                     .onPreferenceChange(CardsStudySessionActivePreferenceKey.self) { sessionActiveByPage[.matching] = $0 }
-                FillInBlankView(dictionaryStore: dictionaryStore)
-                    .frame(width: width)
+                mounted(.fillInBlank, width: width) {
+                    FillInBlankView(dictionaryStore: dictionaryStore)
+                }
                     .onPreferenceChange(CardsPageDotsHiddenPreferenceKey.self) { dotsHiddenByPage[.fillInBlank] = $0 }
                     .onPreferenceChange(CardsStudySessionActivePreferenceKey.self) { sessionActiveByPage[.fillInBlank] = $0 }
-                ClozeStudyHomeView(dictionaryStore: dictionaryStore, segmenter: segmenter, lexicon: lexicon)
-                    .frame(width: width)
-                SongQuizHomeView()
-                    .frame(width: width)
+                mounted(.cloze, width: width) {
+                    ClozeStudyHomeView(dictionaryStore: dictionaryStore, segmenter: segmenter, lexicon: lexicon)
+                }
+                mounted(.songQuiz, width: width) {
+                    SongQuizHomeView()
+                }
                     .onPreferenceChange(CardsPageDotsHiddenPreferenceKey.self) { dotsHiddenByPage[.songQuiz] = $0 }
                     .onPreferenceChange(CardsStudySessionActivePreferenceKey.self) { sessionActiveByPage[.songQuiz] = $0 }
-                KanaChartView()
-                    .frame(width: width)
-                JoyoKanjiMapView(dictionaryStore: dictionaryStore)
-                    .frame(width: width)
-                SoundWordsView(dictionaryStore: dictionaryStore)
-                    .frame(width: width)
-                LearnNextView(lexicon: lexicon)
-                    .frame(width: width)
+                mounted(.kanaChart, width: width) {
+                    KanaChartView()
+                }
+                mounted(.joyoMap, width: width) {
+                    JoyoKanjiMapView(dictionaryStore: dictionaryStore)
+                }
+                mounted(.learnNext, width: width) {
+                    LearnNextView(lexicon: lexicon, dictionaryStore: dictionaryStore)
+                }
+
             }
             .frame(width: width, alignment: .leading)
             .offset(x: -CGFloat(pageIndex) * width + dragOffset)
@@ -166,6 +185,12 @@ struct LearnPagerView: View {
                             dragAxis = abs(value.translation.width)
                                 > abs(value.translation.height) * Self.horizontalClaimRatio
                                 ? .horizontal : .vertical
+                            // Past the last page a leftward drag pages nowhere, so it is left to the row
+                            // under the finger (Learn Next's swipe actions) instead of rubber-banding the page.
+                            if dragAxis == .horizontal, value.translation.width < 0,
+                               pageIndex == LearnPage.allCases.count - 1 {
+                                dragAxis = .vertical
+                            }
                         }
                         guard dragAxis == .horizontal else { return }
                         dragOffset = rubberBanded(value.translation.width)
@@ -218,7 +243,9 @@ struct LearnPagerView: View {
     }
 }
 
-// Renders two navigation dots indicating the active page.
+// Renders one dot per Learn page, the active page darker. The glass is a background behind the dots,
+// not applied to them: Liquid Glass tints whatever it holds toward one vibrant color, which made every
+// dot look the same.
 private struct LearnPageDotsOverlay: View {
     let selectedPage: LearnPage
 
@@ -233,7 +260,6 @@ private struct LearnPageDotsOverlay: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .floatingGlass(in: Capsule(), hairline: 1)
-        .opacity(0.9)
+        .background { Color.clear.floatingGlass(in: Capsule(), hairline: 1) }
     }
 }

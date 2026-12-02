@@ -31,7 +31,12 @@ struct SongQuizView: View {
     private var content: some View {
         switch session.phase {
         case .preparing:
-            ProgressView("Preparing quiz…")
+            // Writing the song questions can take a while on a first run, so leaving is one tap away.
+            VStack(spacing: 24) {
+                ProgressView("Preparing quiz…")
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(.bordered)
+            }
         case .failed(let reason):
             ContentUnavailableView("Can't quiz this song", systemImage: "music.note", description: Text(reason))
         case .playing:

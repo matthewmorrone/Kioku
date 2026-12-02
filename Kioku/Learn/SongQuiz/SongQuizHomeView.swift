@@ -7,6 +7,8 @@ struct SongQuizHomeView: View {
     @EnvironmentObject private var notesStore: NotesStore
     @EnvironmentObject private var songBreakdownStore: SongBreakdownStore
     @State private var activeNote: Note?
+    // The song picked in the menu; nil (or a song no longer quizzable) means the first one.
+    @State private var selectedNoteID: UUID?
 
     var body: some View {
         NavigationStack {
@@ -42,7 +44,14 @@ struct SongQuizHomeView: View {
         }
     }
 
-    // The song list, or an empty state pointing at what a song needs.
+    // The song chosen in the menu, the first quizzable one until the user picks.
+    private var selectedNote: Note? {
+        let notes = quizzableNotes
+        return notes.first { $0.id == selectedNoteID } ?? notes.first
+    }
+
+    // A song menu and Start, like the other Learn start screens, or an empty state pointing at what
+    // a song needs.
     @ViewBuilder
     private var listContent: some View {
         let notes = quizzableNotes
@@ -53,21 +62,28 @@ struct SongQuizHomeView: View {
                 description: Text("A song needs audio and a breakdown.")
             )
         } else {
-            List(notes) { note in
-                Button {
-                    activeNote = note
-                } label: {
+            LearnHomeForm(startTitle: "Start", startEnabled: selectedNote != nil) {
+                activeNote = selectedNote
+            } content: {
+                Section {
                     HStack {
-                        Text(note.resolvedTitle)
-                            .foregroundStyle(.primary)
-                        Spacer(minLength: 8)
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                        Text("Song")
+                        Spacer()
+                        Menu(selectedNote?.resolvedTitle ?? "Choose") {
+                            ForEach(notes) { note in
+                                Button {
+                                    selectedNoteID = note.id
+                                } label: {
+                                    if note.id == selectedNote?.id {
+                                        Label(note.resolvedTitle, systemImage: "checkmark")
+                                    } else {
+                                        Text(note.resolvedTitle)
+                                    }
+                                }
+                            }
+                        }
                     }
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
             }
         }
     }

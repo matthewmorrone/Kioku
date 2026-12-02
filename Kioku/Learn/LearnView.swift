@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Hosts the learning tab: flashcards, multiple choice, matching, fill in the blank, cloze, song quiz, the kana chart, the Jōyō kanji map, Sound Words and Learn Next — all
+// Hosts the learning tab: flashcards, multiple choice, matching, fill in the blank, cloze, song quiz, the kana chart, the Jōyō kanji map and Learn Next — all
 // swipeable left/right. Major sections: horizontal pager across the modes, page-dot overlay.
 struct LearnView: View {
     let dictionaryStore: DictionaryStore?

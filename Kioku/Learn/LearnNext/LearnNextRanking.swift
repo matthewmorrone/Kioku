@@ -9,11 +9,14 @@ import Foundation
 nonisolated enum LearnNextRanking {
     // How many words the page lists.
     static let limit = 200
+    // Fewer note words than this and the page tops up from the JLPT lists.
+    static let minimumRows = 40
     // Parts of speech that are grammar rather than vocabulary.
     private static let grammarPOS: Set<String> = ["prt", "aux", "aux-v", "aux-adj", "cop"]
 
-    // The ranked words, most frequent first (then in more notes, then by headword), skipping
-    // entries in `excludedEntryIDs` (the ones already learned).
+    // Every ranked word, most frequent first (then in more notes, then by headword), skipping
+    // entries in `excludedEntryIDs`. The page filters out learned and skipped words itself, so a
+    // word that leaves the list is replaced by the next one without ranking again.
     static func rank(notes: [LearnNextNoteInput], lexicon: Lexicon, excludedEntryIDs: Set<Int64>) -> [LearnNextWord] {
         var entryBySurface: [String: DictionaryEntry?] = [:]
         var countByEntry: [Int64: Int] = [:]
@@ -37,8 +40,6 @@ nonisolated enum LearnNextRanking {
                 return LearnNextWord(entry: entry, headword: entry.primarySearchSurface, occurrences: count, noteCount: notesByEntry[id]?.count ?? 0)
             }
             .sorted { ($0.occurrences, $0.noteCount, $1.headword) > ($1.occurrences, $1.noteCount, $0.headword) }
-            .prefix(limit)
-            .map { $0 }
     }
 
     // The segment's word: the user's pick when it's still a candidate, else the first candidate.
@@ -60,8 +61,32 @@ nonisolated enum LearnNextRanking {
         return entry
     }
 
+    // JLPT words to fill the page when the notes give too few: levels easiest first (N5 → N1), each
+    // by frequency, skipping grammar words and anything in `excludedEntryIDs` (words from the notes,
+    // learned or skipped). Stops once `count` are found, so a learner with plenty of note words
+    // never loads a level.
+    static func jlptFillers(store: DictionaryStore, count: Int, excludedEntryIDs: Set<Int64>) -> [LearnNextWord] {
+        var excluded = excludedEntryIDs
+        var fillers: [LearnNextWord] = []
+        for level in DictionaryStore.jlptLevelsEasiestFirst where fillers.count < count {
+            let entries: [DictionaryEntry]
+            do {
+                entries = try store.fetchEntriesByJLPT(level: level, limit: count * 4)
+            } catch {
+                AppLog.error(.dictionary, "Learn Next could not load JLPT N\(level) words — \(error.localizedDescription)")
+                continue
+            }
+            for entry in entries where fillers.count < count {
+                guard excluded.contains(entry.entryId) == false, isVocabulary(entry) else { continue }
+                excluded.insert(entry.entryId)
+                fillers.append(LearnNextWord(entry: entry, headword: entry.primarySearchSurface, occurrences: 0, noteCount: 0, jlptLevel: level))
+            }
+        }
+        return fillers
+    }
+
     // False for grammar words: an entry whose first sense is a particle, auxiliary or the copula.
-    private static func isVocabulary(_ entry: DictionaryEntry) -> Bool {
+    static func isVocabulary(_ entry: DictionaryEntry) -> Bool {
         guard let pos = entry.senses.first?.pos else { return true }
         let tags = pos.split(whereSeparator: { ", ".contains($0) }).map(String.init)
         return tags.contains(where: grammarPOS.contains) == false

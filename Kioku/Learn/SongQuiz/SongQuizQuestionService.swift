@@ -19,6 +19,7 @@ enum SongQuizQuestionService {
         guard LLMSettings.isEnabled(), let reply = await askModel(prompt: prompt(lines: breakdown.lines)) else {
             return []
         }
+        guard Task.isCancelled == false else { return [] }
         let parsed = parse(reply, lineCount: breakdown.lines.count)
         if parsed.isEmpty { AppLog.error(.ai, "song quiz questions: reply had no usable questions") }
         store.setQuestions(parsed, forNoteID: note.id, sourceTextHash: hash)
