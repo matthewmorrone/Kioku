@@ -141,7 +141,7 @@ struct WordDetailView: View {
     var activeEntryID: Int64 { repointedEntryID ?? word.canonicalEntryID }
     // Filled-star state: the active entry is saved, whichever note (if any) it came from.
     var isActiveEntrySaved: Bool {
-        wordsStore.words.contains { $0.canonicalEntryID == activeEntryID }
+        wordsStore.isSaved(entryID: activeEntryID)
     }
     // The reading the header shows after the switcher flips to a WITHIN-entry reading (涙 なみだ ↔ なだ
     // are one entry, so repointedEntryID can't express the flip). Nil until switched; then it is the

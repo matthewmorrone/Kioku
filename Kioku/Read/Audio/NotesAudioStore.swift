@@ -92,8 +92,13 @@ final class NotesAudioStore: NotesAttachmentDeleting {
     // Whether an attachment has saved subtitle cues. This is the single persisted truth for
     // "has subtitles" now that the .srt sidecar is gone (SRT is an export-only projection of
     // cues.json) — replaces the former `subtitleURL(for:) != nil` probe.
+    // Answered from the cue file's size instead of decoding it: the Notes list asks this for every
+    // note with an attachment on every render, and an aligned song's cue file is large. A file that
+    // holds only an empty array ("[]") counts as no cues.
     func hasCues(for attachmentID: UUID) -> Bool {
-        loadCues(for: attachmentID).isEmpty == false
+        let source = audioDirectory.appendingPathComponent(attachmentID.uuidString + ".cues.json")
+        let size = (try? source.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+        return size > 4
     }
 
     // Writes an attachment's cues to tmp as both SRT (line timing) and the app's own cues JSON

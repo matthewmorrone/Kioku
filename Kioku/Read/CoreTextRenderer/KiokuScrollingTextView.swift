@@ -159,7 +159,15 @@ final class KiokuScrollingTextView: UIScrollView, UIScrollViewDelegate {
     // the engine's current layout state. Called from `updateUIView` (when inputs
     // arrive) AND from `layoutSubviews` (so width-driven engine relayouts propagate
     // to the overlay without needing SwiftUI to re-evaluate the parent body).
+    // Skipped while nothing draws it (no overlay flag on and no illegal-merge highlight): the geometry
+    // costs a typeset per segment on every layout pass, so updateUIView recomputes it when a flag
+    // or the highlight turns on.
     func recomputeDebugGeometry() {
+        guard debugOverlay.flags != KiokuDebugOverlayView.Flags() || debugOverlay.illegalMergeLocation != nil else {
+            if debugOverlay.segmentGeometry.isEmpty == false { debugOverlay.segmentGeometry = [] }
+            if debugOverlay.lineGeometry.isEmpty == false { debugOverlay.lineGeometry = [] }
+            return
+        }
         let inputs = debugGeometryInputs
         let nsText = contentView.layoutEngine.attributedString.string as NSString
         var firstRectByRange: [NSRange: CGRect] = [:]

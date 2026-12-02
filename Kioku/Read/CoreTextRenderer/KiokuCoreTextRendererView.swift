@@ -539,8 +539,12 @@ struct KiokuCoreTextRendererView: UIViewRepresentable {
             furiganaFont: furiganaFont,
             isFuriganaVisible: isFuriganaVisible
         )
+        let flagsChanged = uiView.debugOverlay.flags != debugFlags
+            || uiView.debugOverlay.illegalMergeLocation != illegalMergeLocation
         uiView.debugOverlay.illegalMergeLocation = illegalMergeLocation
         uiView.debugOverlay.flags = debugFlags
+        // Geometry is only built while a flag or the illegal-merge highlight is on, so turning one on builds it now.
+        if flagsChanged { uiView.recomputeDebugGeometry() }
 
         // Played-portion band sits below selection and playback, so both still show on top
         // where they overlap it (the active word's own pill covers the tail end of this band).

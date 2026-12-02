@@ -172,12 +172,12 @@ extension WordsView {
 
     // Returns true when the given entry is already in the saved words list.
     func isSaved(_ entry: DictionaryEntry) -> Bool {
-        wordsStore.words.contains { $0.canonicalEntryID == entry.entryId }
+        wordsStore.isSaved(entryID: entry.entryId)
     }
 
     // Returns true when the given canonical entry id is in the saved words list.
     func isSavedByID(_ id: Int64) -> Bool {
-        wordsStore.words.contains { $0.canonicalEntryID == id }
+        wordsStore.isSaved(entryID: id)
     }
 
     // Saves or unsaves an entry from the Words tab star.
@@ -269,7 +269,7 @@ extension WordsView {
 
     // Returns the saved word for a history entry if it exists, otherwise a minimal SavedWord for display.
     func wordForHistory(_ entry: HistoryEntry) -> SavedWord {
-        wordsStore.words.first { $0.canonicalEntryID == entry.canonicalEntryID }
+        wordsStore.word(forEntryID: entry.canonicalEntryID)
             ?? SavedWord(canonicalEntryID: entry.canonicalEntryID, surface: entry.surface)
     }
 
@@ -277,7 +277,7 @@ extension WordsView {
     // context-menu builder (built lazily on long-press, one row at a time) so "Choose Lemma…"
     // only appears when there's actually an alternative to pick.
     func lemmaCandidateCount(for surface: String) -> Int {
-        (segmenter?.lemmaCandidates(for: surface) ?? []).count
+        lemmaCounts.count(for: surface, segmenter: segmenter)
     }
 
     // Opens the disambiguation picker for a saved card; choosing re-points the card to the
@@ -292,7 +292,7 @@ extension WordsView {
             surface: surface,
             candidates: candidates,
             onChoose: { lemma, newID in
-                if wordsStore.words.contains(where: { $0.canonicalEntryID == entryID }) {
+                if wordsStore.isSaved(entryID: entryID) {
                     wordsStore.repoint(fromEntryID: entryID, toEntryID: newID, lemma: lemma)
                 }
                 if historyStore.entries.contains(where: { $0.kind == .entry && $0.canonicalEntryID == entryID }) {

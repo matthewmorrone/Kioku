@@ -555,11 +555,17 @@ struct NotesView: View {
         }
 
         if let attachmentID = note.audioAttachmentID {
-            if let urls = timingExportURLs(for: note, attachmentID: attachmentID) {
-                ShareLink(item: urls.srt) {
+            // The files are written when a button is tapped, not while the menu is built: building
+            // the menu writes them for every note with subtitles on every render of the list.
+            if NotesAudioStore.shared.hasCues(for: attachmentID) {
+                Button {
+                    shareTimingExport(for: note, attachmentID: attachmentID, json: false)
+                } label: {
                     Label("Export SRT", systemImage: "doc.text")
                 }
-                ShareLink(item: urls.json) {
+                Button {
+                    shareTimingExport(for: note, attachmentID: attachmentID, json: true)
+                } label: {
                     Label("Export JSON", systemImage: "curlybraces")
                 }
             }
@@ -592,6 +598,22 @@ struct NotesView: View {
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .first { $0.isEmpty == false } ?? "lyrics"
         return NotesAudioStore.shared.timingExportURLs(for: attachmentID, baseName: firstLine)
+    }
+
+    // Writes the note's timing files and opens the share sheet on the SRT or the cues JSON.
+    private func shareTimingExport(for note: Note, attachmentID: UUID, json: Bool) {
+        guard let urls = timingExportURLs(for: note, attachmentID: attachmentID),
+              let root = UIApplication.shared.connectedScenes
+                .compactMap({ ($0 as? UIWindowScene)?.keyWindow?.rootViewController })
+                .first else { return }
+        // The sheet goes on whatever is showing on top.
+        var top = root
+        while let presented = top.presentedViewController { top = presented }
+        let activity = UIActivityViewController(activityItems: [json ? urls.json : urls.srt], applicationActivities: nil)
+        // iPad shows the sheet as a popover, which needs an anchor.
+        activity.popoverPresentationController?.sourceView = top.view
+        activity.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: 60, width: 1, height: 1)
+        top.present(activity, animated: true)
     }
 
     // Detaches the audio + subtitles from a note: deletes the on-disk attachment files and clears

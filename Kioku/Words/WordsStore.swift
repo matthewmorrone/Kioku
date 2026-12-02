@@ -5,7 +5,18 @@ import SwiftUI
 // Owns saved-word persistence for the Words tab. Replaces direct UserDefaults access in WordsView.
 @MainActor
 final class WordsStore: ObservableObject {
-    @Published private(set) var words: [SavedWord] = []
+    @Published private(set) var words: [SavedWord] = [] {
+        didSet { wordsByEntryID = Dictionary(words.map { ($0.canonicalEntryID, $0) }, uniquingKeysWith: { first, _ in first }) }
+    }
+    // `words` keyed by canonical entry id, rebuilt on every change, so a list row's saved-state,
+    // gloss and mark lookups are O(1) instead of a scan of the whole saved list per row per render.
+    private var wordsByEntryID: [Int64: SavedWord] = [:]
+
+    // The saved word for an entry id, nil when it isn't saved.
+    func word(forEntryID id: Int64) -> SavedWord? { wordsByEntryID[id] }
+
+    // Whether an entry id is saved.
+    func isSaved(entryID id: Int64) -> Bool { wordsByEntryID[id] != nil }
 
     // nonisolated(unsafe) on userDefaults because UserDefaults isn't formally Sendable
     // in the SDK but Apple documents it as thread-safe — the persist() background
@@ -27,6 +38,8 @@ final class WordsStore: ObservableObject {
         }
         let migrated = WordsStore.mergingLegacyReviewStoreData(into: loaded, userDefaults: defaults)
         words = migrated
+        // A property observer does not fire for an assignment made in init, so the index is built here too.
+        wordsByEntryID = Dictionary(migrated.map { ($0.canonicalEntryID, $0) }, uniquingKeysWith: { first, _ in first })
         lifetimeCorrect = defaults.integer(forKey: WordsStore.lifetimeCorrectKey)
         lifetimeAgain = defaults.integer(forKey: WordsStore.lifetimeAgainKey)
         refreshReviewCaches()
@@ -123,7 +136,7 @@ final class WordsStore: ObservableObject {
     // The current tri-state mark for a word, derived from the two mutually-exclusive sets above
     // (or read straight off the card, equivalently).
     func learnedState(for id: Int64) -> LearnedState {
-        words.first(where: { $0.canonicalEntryID == id })?.learnedMark ?? .unmarked
+        wordsByEntryID[id]?.learnedMark ?? .unmarked
     }
 
     // Sets the tri-state mark. Learned/Not-Learned (and Save, i.e. cleared back to
@@ -187,7 +200,7 @@ final class WordsStore: ObservableObject {
     // Learning, Learned → Learned, and Learned plus the mastered review flag → Mastered. Review
     // history alone never moves a word between stages; the flag is what auto-learn promotes.
     func masteryStage(for id: Int64) -> MasteryStage {
-        guard let word = words.first(where: { $0.canonicalEntryID == id }) else { return .new }
+        guard let word = wordsByEntryID[id] else { return .new }
         return masteryStage(of: word)
     }
 

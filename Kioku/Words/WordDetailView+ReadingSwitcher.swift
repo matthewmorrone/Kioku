@@ -53,7 +53,7 @@ extension WordDetailView {
     // neither has one, or when it isn't a dictionary reading (a custom one recorded before custom
     // readings stayed in the Read view).
     var savedChosenReading: String? {
-        let saved = wordsStore.words.first { $0.canonicalEntryID == activeEntryID }?.selectedReading
+        let saved = wordsStore.word(forEntryID: activeEntryID)?.selectedReading
             ?? historyStore.reading(for: activeEntryID)
         return saved.flatMap { isDictionaryReading($0) ? $0 : nil }
     }

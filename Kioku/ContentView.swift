@@ -14,14 +14,16 @@ nonisolated private struct ReadResources {
 
 // Hosts top-level tab navigation and shared app state wiring.
 struct ContentView: View {
-    @State private var selectedTab: ContentTab
-    @StateObject private var notesStore = NotesStore()
-    @StateObject private var wordsStore = WordsStore()
-    @StateObject private var savedKanjiStore = SavedKanjiStore()
-    @StateObject private var wordListsStore = WordListsStore()
-    @StateObject private var historyStore = HistoryStore()
-    @StateObject private var songBreakdownStore = SongBreakdownStore()
-    @StateObject private var customWordStore = CustomWordStore()
+    @State var selectedTab: ContentTab
+    // Owns the stores without observing them (see ContentStores); each is read through the accessors below.
+    @StateObject private var stores = ContentStores()
+    private var notesStore: NotesStore { stores.notes }
+    private var wordsStore: WordsStore { stores.words }
+    private var savedKanjiStore: SavedKanjiStore { stores.savedKanji }
+    private var wordListsStore: WordListsStore { stores.wordLists }
+    private var historyStore: HistoryStore { stores.history }
+    private var songBreakdownStore: SongBreakdownStore { stores.songBreakdowns }
+    private var customWordStore: CustomWordStore { stores.customWords }
     @State private var selectedReadNote: Note?
     @State private var shouldActivateReadEditMode = false
     @State private var readResources = ReadResources()
@@ -182,6 +184,7 @@ struct ContentView: View {
             // A Siri launch can raise the request before this view exists to observe the change.
             playRandomAudioNoteIfRequested()
             loadReadResourcesIfNeeded()
+            startAutoTabCycleIfRequested()
             // dictionary.sqlite isn't bundled — download it if this is a fresh install, then
             // rebuild the read resources so DictionaryStore() (which failed silently above,
             // since nothing was downloaded yet) succeeds on this second attempt.
@@ -228,10 +231,6 @@ struct ContentView: View {
         // dictionary first (CustomWordApplier), then re-segments with it. A list the latest
         // rebuild already applied (the launch-time built-in sync) starts nothing: two concurrent
         // rebuilds doubled the launch's ~20 s trie build and wrote the dictionary file at once.
-        .onChange(of: customWordStore.words) { _, words in
-            guard words != customWordsInLatestRebuild else { return }
-            rebuildReadResources()
-        }
         // Validate WOTD scheduling after startup has settled rather than on the critical path.
         .onChange(of: readResources.ready) { _, ready in
             guard ready else { return }
@@ -246,17 +245,25 @@ struct ContentView: View {
         .modifier(IntentHooks(perform: performIntentRequest))
         // Spotlight follows the library and routes tapped results (see SpotlightHooks).
         .modifier(SpotlightHooks(
-            notes: notesStore.notes,
-            words: wordsStore.words,
+            notesStore: notesStore,
+            wordsStore: wordsStore,
             dictionaryReady: readResources.ready,
             sync: syncSpotlight,
             open: openSpotlightResult
         ))
         // Refresh WOTD when the underlying saved-word set changes.
-        .onChange(of: wordsStore.words) { _, _ in
-            guard readResources.ready else { return }
-            scheduleWotdRefresh(reason: "words changed", delayNanoseconds: 500_000_000, forceRefresh: true)
-        }
+        .modifier(ContentWordHooks(
+            wordsStore: wordsStore,
+            customWordStore: customWordStore,
+            onCustomWordsChanged: { words in
+                guard words != customWordsInLatestRebuild else { return }
+                rebuildReadResources()
+            },
+            onSavedWordsChanged: {
+                guard readResources.ready else { return }
+                scheduleWotdRefresh(reason: "words changed", delayNanoseconds: 500_000_000, forceRefresh: true)
+            }
+        ))
         // Probe the pasteboard whenever the app becomes active; reads only the change counter.
         .onChange(of: scenePhase) { _, newPhase in
             // Marks suspensions so a long gap in the timing log reads as time spent in the background.

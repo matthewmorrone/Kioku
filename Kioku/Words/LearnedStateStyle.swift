@@ -12,6 +12,26 @@ enum LearnedStateStyle {
     // Resolves the current highlight colors from stored settings so every caller agrees with the text.
     // Read at call time: menus and icons are rebuilt whenever a mark changes.
     static var colors: ReadingColors {
+        _ = defaultsObserver
+        if let cachedColors { return cachedColors }
+        let resolved = resolveColors()
+        cachedColors = resolved
+        return resolved
+    }
+
+    // The colors from the last resolve, dropped whenever a stored setting changes so the next read
+    // picks the change up. Resolving parses seven hex strings, and a Words list asks per row.
+    private static var cachedColors: ReadingColors?
+    private static let defaultsObserver = NotificationCenter.default.addObserver(
+        forName: UserDefaults.didChangeNotification,
+        object: nil,
+        queue: .main
+    ) { _ in
+        MainActor.assumeIsolated { cachedColors = nil }
+    }
+
+    // Reads the stored settings and resolves them into colors.
+    private static func resolveColors() -> ReadingColors {
         let d = UserDefaults.standard
         // Reads a stored hex, falling back to the shipped default when unset.
         func hex(_ key: String, _ fallback: String) -> String { d.string(forKey: key) ?? fallback }

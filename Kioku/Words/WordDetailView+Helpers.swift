@@ -85,7 +85,7 @@ extension WordDetailView {
     // Falls back to the SavedWord the view was opened with for the brief window before the store
     // publish reaches @EnvironmentObject.
     var currentSavedWord: SavedWord {
-        wordsStore.words.first { $0.canonicalEntryID == activeEntryID } ?? word
+        wordsStore.word(forEntryID: activeEntryID) ?? word
     }
     // The picked definitions: the saved word's, or for a word that isn't saved the ones kept on its
     // history row.

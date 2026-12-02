@@ -45,7 +45,7 @@ extension WordDetailView {
     // Keeps the definitions picked for an entry: on the saved word when it is saved, otherwise on its
     // history row, which the Words list reads for the gloss it shows. Picking never saves a word.
     func storeSelection(entryID: Int64, senseIDs: [Int64], glosses: [GlossRef]) {
-        if wordsStore.words.contains(where: { $0.canonicalEntryID == entryID }) {
+        if wordsStore.isSaved(entryID: entryID) {
             wordsStore.setSelection(id: entryID, senseIDs: senseIDs, glosses: glosses)
             return
         }

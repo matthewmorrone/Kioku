@@ -76,6 +76,8 @@ struct WordsView: View {
     @EnvironmentObject var clipboardCoordinator: ClipboardLookupCoordinator
     // Translations shown under Japanese phrase rows in history (WordsView+PhraseTranslation).
     @StateObject var phraseTranslations = PhraseTranslationCache()
+    // Lemma candidate counts for the row menus, so a list render does not re-ask the segmenter per row.
+    @State var lemmaCounts = LemmaCandidateCountCache()
     // Drives .translationTask for those translations; nil until there is something to translate.
     @State var phraseTranslationTrigger: TranslationSession.Configuration? = nil
 
@@ -225,7 +227,7 @@ struct WordsView: View {
     // Builds the word model used by WordDetailView, reusing a saved word when available and
     // otherwise synthesizing a temporary detail target from the route payload or dictionary entry.
     func detailWord(entryID: Int64, surfaceHint: String?) -> SavedWord? {
-        let inStore = wordsStore.words.contains(where: { $0.canonicalEntryID == entryID })
+        let inStore = wordsStore.isSaved(entryID: entryID)
         WOTDDiag.log("detailWord entryID=\(entryID) hint=\(surfaceHint?.isEmpty == false) inStore=\(inStore) dictReady=\(dictionaryStore != nil)")
         if let word = wordsStore.detailWord(entryID: entryID, surfaceHint: surfaceHint) { return word }
 
@@ -254,7 +256,7 @@ struct WordsView: View {
         if let selectedDetailReading, selectedDetailReadingEntryID == word.canonicalEntryID {
             return selectedDetailReading
         }
-        return wordsStore.words.first { $0.canonicalEntryID == word.canonicalEntryID }?.selectedReading
+        return wordsStore.word(forEntryID: word.canonicalEntryID)?.selectedReading
             ?? historyStore.reading(for: word.canonicalEntryID)
     }
 
@@ -409,7 +411,7 @@ struct WordsView: View {
             .sheet(isPresented: $isBrowseFrequencyPresented) {
                 BrowseFrequencyView(
                     dictionaryStore: dictionaryStore,
-                    isSaved: { entryID in wordsStore.words.contains(where: { $0.canonicalEntryID == entryID }) },
+                    isSaved: { entryID in wordsStore.isSaved(entryID: entryID) },
                     onToggleSave: handleBrowseToggleSave,
                     onSelectEntry: handleBrowseSelectEntry
                 )
@@ -428,7 +430,7 @@ struct WordsView: View {
             .sheet(isPresented: $isBrowseProficiencyPresented) {
                 BrowseProficiencyView(
                     dictionaryStore: dictionaryStore,
-                    isSaved: { entryID in wordsStore.words.contains(where: { $0.canonicalEntryID == entryID }) },
+                    isSaved: { entryID in wordsStore.isSaved(entryID: entryID) },
                     onToggleSave: handleBrowseToggleSave,
                     onSelectEntry: handleBrowseSelectEntry
                 )

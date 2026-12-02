@@ -312,7 +312,7 @@ extension WordsView {
         // unsaved words), so users can add a search-result row to a list in one
         // gesture without first having to save it.
         if wordListsStore.lists.isEmpty == false {
-            let memberLists: Set<UUID> = Set(wordsStore.words.first { $0.canonicalEntryID == entryID }?.wordListIDs ?? [])
+            let memberLists: Set<UUID> = Set(wordsStore.word(forEntryID: entryID)?.wordListIDs ?? [])
             Menu {
                 ForEach(wordListsStore.lists) { list in
                     Button {
@@ -582,10 +582,10 @@ extension WordsView {
                         surface: entry.surface,
                         entry: materialized,
                         gloss: chosenGloss(for: materialized,
-                                           saved: wordsStore.words.first { $0.canonicalEntryID == entry.canonicalEntryID })
+                                           saved: wordsStore.word(forEntryID: entry.canonicalEntryID))
                             ?? chosenGloss(for: materialized, senseIDs: entry.selectedSenseIDs, glosses: entry.selectedGlosses)
                             ?? materialized?.senses.first?.glosses.first,
-                        chosenReading: wordsStore.words.first { $0.canonicalEntryID == entry.canonicalEntryID }?.selectedReading
+                        chosenReading: wordsStore.word(forEntryID: entry.canonicalEntryID)?.selectedReading
                             ?? entry.reading,
                         onTap: {
                             selectedDetailWord = wordForHistory(entry)

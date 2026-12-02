@@ -114,7 +114,7 @@ extension WordDetailView {
             return
         }
         sameSpellingPages.append(
-            wordsStore.words.first { $0.canonicalEntryID == entry.entryId } ?? ephemeralSavedWord(for: entry)
+            wordsStore.word(forEntryID: entry.entryId) ?? ephemeralSavedWord(for: entry)
         )
     }
 
