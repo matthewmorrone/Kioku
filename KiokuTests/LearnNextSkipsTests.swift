@@ -2,6 +2,7 @@ import XCTest
 @testable import Kioku
 
 // Pins the Learn Next skip list: a skip holds for a week, then the word comes back.
+@MainActor
 final class LearnNextSkipsTests: XCTestCase {
     // A fresh defaults suite per test so nothing leaks into .standard.
     private func makeDefaults() -> UserDefaults {

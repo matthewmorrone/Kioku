@@ -196,6 +196,8 @@ def open_source_member(fetch, archive):
         return zipfile.ZipFile(archive).open(fetch["member"])
     if fmt == "tar.bz2":
         return tarfile.open(archive, "r:bz2").extractfile(fetch["member"])
+    if fmt == "tar.xz":
+        return tarfile.open(archive, "r:xz").extractfile(fetch["member"])
     if fmt == "gz":
         return gzip.open(archive, "rb")
     if fmt == "bz2":
@@ -978,12 +980,12 @@ def import_entry_decomposition(conn):
 
     # One surface per input line, __EOS__ terminating each line's token list, so output groups
     # line up with input by position.
-    # %m = surface, %f[0] = POS, %f[6] = base form.
+    # %m = surface, %f[0] = POS, %f[6] = base form, %f[7] = reading (katakana).
     proc = subprocess.run(
         [
             mecab_path,
-            "--node-format=%m\t%f[0]\t%f[6]\n",
-            "--unk-format=%m\t%f[0]\t*\n",
+            "--node-format=%m\t%f[0]\t%f[6]\t%f[7]\n",
+            "--unk-format=%m\t%f[0]\t*\t*\n",
             "--eos-format=__EOS__\n",
         ],
         input="\n".join(surface for _, surface in targets) + "\n",
@@ -992,30 +994,108 @@ def import_entry_decomposition(conn):
         check=True,
     )
 
-    rows = []
+    # Parse every target first; rows are built afterwards because a kana-only headword is
+    # decomposed from its kanji form (below), which needs the other targets' parses.
+    parses = {}
     index = 0
     pieces = []
-
-    def flush():
-        # A single-piece parse says the analyzer found no internal structure — storing it would
-        # make the UI draw a one-chip "breakdown" that repeats the headword.
-        if index < len(targets) and len(pieces) > 1:
-            entry_id, surface = targets[index]
-            offset = 0
-            for order, (piece, pos, base) in enumerate(pieces):
-                lemma = base if base not in ("*", "", piece) else None
-                rows.append((entry_id, surface, order, piece, lemma, pos, offset, offset + len(piece)))
-                offset += len(piece)
-
     for line in proc.stdout.splitlines():
         if line == "__EOS__":
-            flush()
+            if index < len(targets):
+                parses[targets[index]] = pieces
             index += 1
             pieces = []
             continue
         parts = line.split("\t")
-        if len(parts) >= 3:
-            pieces.append((parts[0], parts[1], parts[2]))
+        if len(parts) >= 4:
+            pieces.append((parts[0], parts[1], parts[2], parts[3]))
+
+    def to_hiragana(text):
+        # MeCab readings are katakana; ー and anything outside the katakana block pass through.
+        return "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in text)
+
+    def split_as_pieces(pieces):
+        # Dictionary-split pieces carry no POS or base form, only their text.
+        return [(p, "", "*", "*") for p in pieces] if pieces else None
+
+    def is_kana_only(text):
+        return not any("\u4e00" <= c <= "\u9fff" or c == "々" for c in text)
+
+    # MeCab is unreliable on unwritten-in-kanji text: いつだって parses as い(いる) + つ(auxiliary) +
+    # だって, and きにする as き(verb) + に + する. Its kanji-form parse is the trustworthy one,
+    # so a kana headword that has a kanji form takes that form's piece boundaries, each piece
+    # shown as its reading. When no kanji form's readings rebuild the kana headword exactly
+    # (いつだって: 何時 is read いつ, MeCab reads 何+時 as なん+じ) there is no honest breakdown,
+    # and none is stored rather than a wrong one.
+    kanji_forms = {}
+    for entry_id, text in conn.execute("SELECT entry_id, text FROM kanji"):
+        kanji_forms.setdefault(entry_id, []).append(text)
+
+    # Dictionary segmentation, the fallback when MeCab's parse is wrong: the fewest pieces that
+    # are each a headword, ties broken by the summed word frequency. いつだって → いつ + だって,
+    # where MeCab says い + つ + だって. The whole headword is not allowed as a piece, so a result
+    # is always a real split; None when the text cannot be covered.
+    zipf = {}
+    for table in ("kana_forms", "kanji"):
+        for text, z in conn.execute(f"SELECT text, MAX(COALESCE(wordfreq_zipf, 0)) FROM {table} GROUP BY text"):
+            zipf[text] = max(zipf.get(text, 0), z)
+
+    def dictionary_split(text):
+        # best[i] = (piece count, -frequency sum, pieces) covering text[:i].
+        best = [None] * (len(text) + 1)
+        best[0] = (0, 0.0, [])
+        for end in range(1, len(text) + 1):
+            for start in range(end):
+                if best[start] is None or (start == 0 and end == len(text)):
+                    continue
+                piece = text[start:end]
+                if piece not in zipf:
+                    continue
+                count, neg_freq, pieces = best[start]
+                candidate = (count + 1, neg_freq - zipf[piece], pieces + [piece])
+                if best[end] is None or candidate[:2] < best[end][:2]:
+                    best[end] = candidate
+        return best[len(text)][2] if best[len(text)] and len(best[len(text)][2]) > 1 else None
+
+    # A one-character verb or auxiliary inside a kana-only parse is how the い + つ error shows.
+    def has_stray_stem(parsed):
+        return any(len(piece) == 1 and pos in ("動詞", "助動詞") for piece, pos, _b, _r in parsed)
+
+    kana_surfaces = {}
+    for entry_id, text in conn.execute("SELECT entry_id, text FROM kana_forms"):
+        kana_surfaces.setdefault(entry_id, set()).add(text)
+
+    rows = []
+    for (entry_id, surface), parsed in parses.items():
+        if is_kana_only(surface):
+            if entry_id in kanji_forms:
+                # Kana headword with a kanji form: the kanji parse's boundaries, shown as readings.
+                parsed = None
+                for kanji_form in kanji_forms[entry_id]:
+                    candidate = parses.get((entry_id, kanji_form))
+                    if candidate and "".join(to_hiragana(r) for _, _, _, r in candidate) == surface:
+                        parsed = [(to_hiragana(r), pos, base, r) for _, pos, base, r in candidate]
+                        break
+                if parsed is None:
+                    parsed = split_as_pieces(dictionary_split(surface))
+            elif has_stray_stem(parsed):
+                alternative = dictionary_split(surface)
+                if alternative and len(alternative) < len(parsed):
+                    parsed = split_as_pieces(alternative)
+        else:
+            # Kanji headword: MeCab's reading must rebuild one of the entry's kana forms, or it
+            # split a word it does not know (何時 → 何 + 時, read なん + じ rather than いつ).
+            reading = "".join(to_hiragana(r) for _, _, _, r in parsed)
+            if reading not in kana_surfaces.get(entry_id, ()):
+                parsed = split_as_pieces(dictionary_split(surface))
+        # A single-piece parse says the analyzer found no internal structure — storing it would
+        # make the UI draw a one-chip "breakdown" that repeats the headword.
+        if parsed and len(parsed) > 1:
+            offset = 0
+            for order, (piece, pos, base, _reading) in enumerate(parsed):
+                lemma = base if base not in ("*", "", piece) else None
+                rows.append((entry_id, surface, order, piece, lemma, pos, offset, offset + len(piece)))
+                offset += len(piece)
 
     # MeCab normalizes some characters, so a parse whose pieces do not rebuild the headword
     # exactly would give the UI offsets that slice the wrong text. Drop those rather than
@@ -1700,6 +1780,8 @@ def import_usage_tables(conn):
     # Tatoeba's kana-written spellings of kanji words (様に written ように) as further contexts for the same readings.
     kana_tokens = list(reading_model.training_tokens(tables["records"], tables["class_lines"], irregular, spellings, kana=True))
     readings = reading_model.reading_rows(tokens, vectors, idf, unseen_idf, kana_tokens)
+    USAGE_MODEL_INPUTS.update(records=tables["records"], class_lines=tables["class_lines"],
+                              vectors=vectors, idf=idf, unseen_idf=unseen_idf)
     conn.execute("BEGIN")
     conn.execute("""
         CREATE TABLE segmenter_transitions (
@@ -1722,6 +1804,56 @@ def import_usage_tables(conn):
     print(f"  Done: {len(tables['transitions'])} transition pairs from {tables['transition_sentences']} sentences; "
           f"{len(readings)} reading rows ({sum(1 for r in readings if r[4])} with a model) from {tables['sentences']}; "
           f"{len(vectors)} word vectors, {len(kana_tokens)} kana-written tokens")
+
+
+# What import_usage_tables read and import_sense_contexts needs again, once sentence_tokens exists.
+USAGE_MODEL_INPUTS = {}
+
+
+# Writes sense_contexts: for words whose sense the surrounding words reliably give away, the model that
+# picks it (scripts/calibration/sense_model.py). Runs after import_sentence_tokens, whose rows say which
+# entry each Tatoeba token is; tokens listed under several entries are left out.
+def import_sense_contexts(conn):
+    import sense_model
+    labels, shared = {}, set()
+    for entry_id, ja_id, surface in conn.execute("SELECT entry_id, ja_id, surface FROM sentence_tokens"):
+        if labels.setdefault((int(ja_id), surface), entry_id) != entry_id:
+            shared.add((int(ja_id), surface))
+    for key in shared:
+        del labels[key]
+    sense_ids = {}
+    for entry_id, sense_id in conn.execute("SELECT entry_id, id FROM senses ORDER BY entry_id, id"):
+        sense_ids.setdefault(entry_id, []).append(sense_id)
+    entry = load_manifest()["tatoeba-jpn-indices"]
+    with open_source_member(entry["fetch"], fetch_archive(entry)) as raw:
+        numbers = sense_model.sense_numbers(io.TextIOWrapper(raw, encoding="utf-8-sig"))
+    rows, summary = sense_model.rows(labels=labels, numbers=numbers, sense_ids=sense_ids, **USAGE_MODEL_INPUTS)
+    conn.execute("""
+        CREATE TABLE sense_contexts (
+            entry_id INTEGER NOT NULL, sense_id INTEGER NOT NULL, bias REAL NOT NULL, weights BLOB NOT NULL,
+            PRIMARY KEY (entry_id, sense_id)
+        ) WITHOUT ROWID""")
+    conn.executemany("INSERT INTO sense_contexts VALUES (?, ?, ?, ?)", rows)
+    print(f"  Done: {summary}")
+
+
+# Writes wordnet_words and wordnet_links (wordnet_import.py), which name how a related word relates.
+def import_wordnet_relations(conn):
+    import wordnet_import
+    manifest = load_manifest()
+    japanese, english = manifest["japanese-wordnet"], manifest["english-wordnet"]
+    with open_source_member(japanese["fetch"], fetch_archive(japanese)) as ja_stream, \
+         open_source_member(english["fetch"], fetch_archive(english)) as en_stream:
+        conn.execute("""
+            CREATE TABLE wordnet_words (
+                word TEXT NOT NULL, synset INTEGER NOT NULL, PRIMARY KEY (word, synset)
+            ) WITHOUT ROWID""")
+        conn.execute("""
+            CREATE TABLE wordnet_links (
+                synset INTEGER NOT NULL, relation TEXT NOT NULL, target INTEGER NOT NULL,
+                PRIMARY KEY (synset, relation, target)
+            ) WITHOUT ROWID""")
+        wordnet_import.import_wordnet(conn, ja_stream, en_stream)
 
 
 # Writes phrase_readings (phrase, kanji, reading): how a kanji reads inside JMdict's set phrases, so
@@ -2749,6 +2881,9 @@ def build_database():
     with phase("Importing sentence pairs..."):
         import_sentence_pairs(conn)
 
+    with phase("Importing WordNet relations..."):
+        import_wordnet_relations(conn)
+
     with phase("Importing JLPT vocabulary levels..."):
         import_jlpt_levels(conn)
 
@@ -2797,6 +2932,9 @@ def build_database():
 
     with phase("Linking example sentences to the entries they use..."):
         import_sentence_tokens(conn)
+
+    with phase("Learning which sense a sentence uses..."):
+        import_sense_contexts(conn)
 
     with phase("Recording build provenance..."):
         record_build_provenance(conn)

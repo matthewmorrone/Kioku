@@ -19,7 +19,9 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SQLITE="$ROOT_DIR/Resources/dictionary.sqlite"
 PIN_SOURCE="$ROOT_DIR/Kioku/Dictionary/DictionaryDownloadManager.swift"
 REPO="matthewmorrone/Kioku"
-ARCHIVE="$ROOT_DIR/Resources/dictionary.sqlite.xz"
+ARCHIVE_DIR="$(mktemp -d)"
+ARCHIVE="$ARCHIVE_DIR/dictionary.sqlite.xz"
+trap 'rm -rf "$ARCHIVE_DIR"' EXIT
 
 NOTES="$ROOT_DIR/Resources/dictionary-release-notes.md"
 
@@ -83,6 +85,8 @@ print("UniDic data is used under its BSD-3-Clause option:")
 print()
 PY
   sed 's/^/    /' "$ROOT_DIR/Kioku/Settings/Licenses/UniDic-BSD.txt" >> "$NOTES"
+  printf '\nWordNet notices:\n\n' >> "$NOTES"
+  sed 's/^/    /' "$ROOT_DIR/Kioku/Settings/Licenses/WordNet.txt" >> "$NOTES"
 }
 
 # Writes dictionary.sqlite.xz beside the sqlite and proves it round-trips to the pinned bytes before
@@ -162,12 +166,14 @@ print('yes' if any(a['name'] == 'dictionary.sqlite.xz' for a in data['assets']) 
   gh release edit "$RELEASE_TAG" --repo "$REPO" --notes-file "$NOTES"
   if [[ "$HAS_ARCHIVE" == "yes" ]]; then
     echo "✓ Release $RELEASE_TAG already exists with both assets and a matching digest — notes refreshed."
+    rm -f "$SQLITE"
     exit 0
   fi
   build_archive
   echo "→ Adding $(basename "$ARCHIVE") to existing release $RELEASE_TAG"
   gh release upload "$RELEASE_TAG" "$ARCHIVE" --repo "$REPO"
   echo "✓ Added $(basename "$ARCHIVE") to $RELEASE_TAG."
+  rm -f "$SQLITE"
   exit 0
 fi
 
@@ -179,3 +185,4 @@ gh release create "$RELEASE_TAG" "$SQLITE" "$ARCHIVE" \
   --title "$RELEASE_TAG" \
   --notes-file "$NOTES"
 echo "✓ Published $RELEASE_TAG."
+rm -f "$SQLITE"

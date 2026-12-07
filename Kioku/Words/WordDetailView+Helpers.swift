@@ -25,9 +25,9 @@ extension WordDetailView {
     // tap and by the underline that marks which words are tappable.
     func exampleEntry(for surface: String) -> DictionaryEntry? {
         guard let dictionaryStore else { return nil }
-        let target = lexicon?.lemma(surface: surface).first ?? surface
+        let target = activeLexicon?.lemma(surface: surface).first ?? surface
         let mode: LookupMode = ScriptClassifier.containsKanji(target) ? .kanjiAndKana : .kanaOnly
-        return (try? dictionaryStore.lookup(surface: target, mode: mode))?.first
+        return (logged({ try dictionaryStore.lookup(surface: target, mode: mode) }))?.first
     }
 
     // Chip strip for the WordDetail header when the saved word matches a structured-morpheme
@@ -131,13 +131,13 @@ extension WordDetailView {
             // prior "these are identical, simplify to .kanjiAndKana" edit silently disabled that
             // boost and buried その's primary sense in 3rd place under the archaic garden entry.
             let mode: LookupMode = ScriptClassifier.containsKanji(surface) ? .kanjiAndKana : .kanaOnly
-            let entries = (try? dictionaryStore.lookup(surface: surface, mode: mode)) ?? []
+            let entries = (logged({ try dictionaryStore.lookup(surface: surface, mode: mode) })) ?? []
 
             // Build display data for each entry, saved entry first.
             var ordered: [WordDisplayData] = []
             var rest: [WordDisplayData] = []
             for entry in entries {
-                if let data = try? dictionaryStore.fetchWordDisplayData(entryID: entry.entryId, surface: surface) {
+                if let data = logged({ try dictionaryStore.fetchWordDisplayData(entryID: entry.entryId, surface: surface) }) {
                     if entry.entryId == savedEntryID {
                         ordered.insert(data, at: 0)
                     } else {
@@ -147,7 +147,7 @@ extension WordDetailView {
             }
             // If saved entry wasn't in the lookup results, fetch it directly.
             if ordered.isEmpty {
-                if let data = try? dictionaryStore.fetchWordDisplayData(entryID: savedEntryID, surface: surface) {
+                if let data = logged({ try dictionaryStore.fetchWordDisplayData(entryID: savedEntryID, surface: surface) }) {
                     ordered.append(data)
                 }
             }
@@ -180,7 +180,7 @@ extension WordDetailView {
                 // entry is always kept so the current reading never vanishes from its own switcher.
                 heteronyms = ReadingVariants.variants(
                     surface: lemmaSurface,
-                    lexicon: lexicon,
+                    lexicon: activeLexicon,
                     store: dictionaryStore,
                     segmenter: segmenter,
                     surfaceReadingData: surfaceReadingData
@@ -196,7 +196,7 @@ extension WordDetailView {
                 for variant in heteronyms {
                     guard let sibling = variant.entry, presentIDs.contains(sibling.entryId) == false else { continue }
                     if includeArchaic == false && DefaultSenseSelection.isEntirelyLowPriority(sibling) { continue }
-                    if let data = try? dictionaryStore.fetchWordDisplayData(entryID: sibling.entryId, surface: surface) {
+                    if let data = logged({ try dictionaryStore.fetchWordDisplayData(entryID: sibling.entryId, surface: surface) }) {
                         combined.append(data)
                         presentIDs.insert(sibling.entryId)
                     }
@@ -265,14 +265,14 @@ extension WordDetailView {
             // so CompoundVerbSplitter names its two verbs when nothing else matched.
             let detected = await Task { @MainActor () -> DerivationAnalyzer.Result? in
                 let senseTags: (String) -> [[String]] = { lemma in
-                    let entries = (try? store.lookup(surface: lemma, mode: .kanjiAndKana)) ?? []
+                    let entries = (logged({ try store.lookup(surface: lemma, mode: .kanjiAndKana) })) ?? []
                     return entries.flatMap { $0.senses.compactMap(\.pos) }.map { $0.components(separatedBy: ",") }
                 }
                 let analyzed = DerivationAnalyzer.analyze(
                     surface: analysisForm, components: componentLemmas,
                     baseResolver: { senseTags($0).flatMap { $0 } },
                     glossResolver: { lemma in
-                        let entries = (try? store.lookup(surface: lemma, mode: .kanjiAndKana)) ?? []
+                        let entries = (logged({ try store.lookup(surface: lemma, mode: .kanjiAndKana) })) ?? []
                         return entries.first?.senses.first?.glosses.first
                     }
                 )
@@ -295,7 +295,7 @@ extension WordDetailView {
             } else if detected != nil, componentLemmas.count > 1 {
                 let components = await Task { @MainActor in
                     componentLemmas.compactMap { lemma -> (String, String?)? in
-                        let entries = try? store.lookup(surface: lemma, mode: .kanjiAndKana)
+                        let entries = logged({ try store.lookup(surface: lemma, mode: .kanjiAndKana) })
                         let gloss = entries?.first?.senses.first?.glosses.first
                         return (lemma, gloss)
                     }
@@ -307,8 +307,8 @@ extension WordDetailView {
             // not only the two the lattice's auxiliary split found, unless an affix breakdown applies.
             var lineComponents: [String] = []
             if affixBreakdown == nil,
-               let line = lexicon?.lemmaLine(surface: word.surface),
-               let parts = lexicon?.lemmaLineComponents(line), parts.count > 1 {
+               let line = activeLexicon?.lemmaLine(surface: word.surface),
+               let parts = activeLexicon?.lemmaLineComponents(line), parts.count > 1 {
                 wordComponents = parts.map { (surface: $0.lemma, gloss: $0.gloss?.components(separatedBy: ";").first?.trimmingCharacters(in: .whitespaces)) }
                 lineComponents = parts.map(\.lemma)
             }
@@ -316,8 +316,8 @@ extension WordDetailView {
             // not only the first word's (歌う's, for 歌い続けてゆく).
             componentSentences = await Task { @MainActor in
                 lineComponents.dropFirst().compactMap { lemma -> SentencePair? in
-                    guard let entry = (try? store.lookup(surface: lemma, mode: .kanjiAndKana))?.first else { return nil }
-                    return (try? store.fetchWordDisplayData(entryID: entry.entryId, surface: lemma))?.sentences.first
+                    guard let entry = (logged({ try store.lookup(surface: lemma, mode: .kanjiAndKana) }))?.first else { return nil }
+                    return (logged({ try store.fetchWordDisplayData(entryID: entry.entryId, surface: lemma) }))?.sentences.first
                 }
             }.value
 
@@ -336,7 +336,7 @@ extension WordDetailView {
             .filter { ScriptClassifier.containsKanji($0) }
             .reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
         let infos = await Task { @MainActor in
-            uniqueKanji.compactMap { try? store.fetchKanjiInfo(for: $0) }
+            uniqueKanji.compactMap { literal in logged({ try store.fetchKanjiInfo(for: literal) }) }
         }.value
         kanjiInfos = infos
 
@@ -347,7 +347,7 @@ extension WordDetailView {
             let savedID = activeEntryID
             let savedSurface = word.surface
             let related = await Task { @MainActor in
-                (try? store.searchEntriesContainingKanji(literal: primaryKanji, limit: 40)) ?? []
+                (logged({ try store.searchEntriesContainingKanji(literal: primaryKanji, limit: 40) })) ?? []
             }.value
             relatedEntries = Array(
                 related
@@ -357,15 +357,29 @@ extension WordDetailView {
             )
         }
 
+        // Related words by meaning: the entries nearest the word in the dictionary's word vectors,
+        // tried under the spelling on screen first and then the entry's other spellings.
+        let ownEntry = savedDisplayData?.entry
+        let relatedForms = [word.surface] + (ownEntry?.kanjiForms.map(\.text) ?? []) + (ownEntry?.kanaForms.map(\.text) ?? [])
+        let relatedOwnID = activeEntryID
+        // The vectors load with the segmenter; asking before it is ready would report them missing.
+        await segmenter?.waitUntilLoaded()
+        let neighbours = await Task { @MainActor in
+            activeLexicon?.relatedNeighbors(forms: relatedForms, ownEntryID: relatedOwnID, count: 40)
+        }.value
+        relatedNeighbors = neighbours ?? []
+        isRelatedUnavailable = neighbours == nil
+        if activeLexicon == nil { AppLog.error(.dictionary, "Related words unavailable: word page opened without a lexicon") }
+
         // Fetch cross-references, antonyms, and loanword origins for the saved entry.
         let savedID = activeEntryID
         let sources = await Task { @MainActor in
-            (try? store.fetchLoanwordSources(entryID: savedID)) ?? []
+            (logged({ try store.fetchLoanwordSources(entryID: savedID) })) ?? []
         }.value
         loanwordSources = sources
 
         let refs = await Task { @MainActor in
-            (try? store.fetchSenseReferences(entryID: savedID)) ?? []
+            (logged({ try store.fetchSenseReferences(entryID: savedID) })) ?? []
         }.value
         senseReferences = refs
 
@@ -373,7 +387,7 @@ extension WordDetailView {
         // the kanji and kana forms are analyzed separately at build time, and a learner reading
         // おとなになる should see おとな + に + なる rather than 大人 + に + なる.
         let decomposition = await Task { @MainActor in
-            (try? store.fetchDecomposition(entryID: savedID, surface: analysisForm)) ?? []
+            (logged({ try store.fetchDecomposition(entryID: savedID, surface: analysisForm) })) ?? []
         }.value
         entryDecomposition = decomposition
 
@@ -394,7 +408,7 @@ extension WordDetailView {
                 var seen = excluded
                 var resolved: [DictionaryEntry] = []
                 for head in xrefHeads {
-                    let matches = (try? store.lookup(surface: head, mode: .kanjiAndKana)) ?? []
+                    let matches = (logged({ try store.lookup(surface: head, mode: .kanjiAndKana) })) ?? []
                     guard let first = matches.first, seen.insert(first.entryId).inserted else { continue }
                     resolved.append(first)
                     if resolved.count >= 12 { break }
@@ -409,7 +423,7 @@ extension WordDetailView {
     // form (歌い続けた → 歌い続ける, 歌い続けてゆく as is), and that last word's entry, which decides the
     // paradigm. Nil when the surface isn't made of several words or the last has no entry.
     func multiWordConjugationTarget() -> (base: String, entry: DictionaryEntry)? {
-        guard let lexicon else { return nil }
+        guard let lexicon = activeLexicon else { return nil }
         // A plain inflection of a multi-word lemma (眠りについて) conjugates as that lemma (眠りにつく).
         if let inflected = lexicon.constituentsOfInflectedLemma(of: word.surface),
            let lastLemma = lexicon.constituentLemmas(of: inflected.pieces).last,
@@ -433,7 +447,7 @@ extension WordDetailView {
         if entry.kanjiForms.contains(where: { $0.text == word.surface }) || entry.kanaForms.contains(where: { $0.text == word.surface }) {
             return nil
         }
-        let form = InflectionFormNames.describe(lexicon?.inflectionInfo(surface: word.surface)?.chain ?? [])
+        let form = InflectionFormNames.describe(activeLexicon?.inflectionInfo(surface: word.surface)?.chain ?? [])
         let baseGloss = entry.senses.first?.glosses.prefix(2).joined(separator: "; ")
         return await CompositeGlossGuesser.guess(
             surface: word.surface,
@@ -513,53 +527,66 @@ extension WordDetailView {
     @ViewBuilder
     func relatedWordRow(_ entry: DictionaryEntry, relationLabel: String? = nil) -> some View {
         let surface = entry.firstEverydayKanji?.text ?? entry.kanjiForms.first?.text ?? entry.kanaForms.first?.text ?? ""
-        let reading = entry.kanaForms.first?.text
         let firstSense = entry.senses.first
+        // Only the leading part-of-speech tags: a full list (Noun · Suru Verb · Transitive Verb · …)
+        // crowds out the meaning, which is what the row is for.
         let posLabel: String? = {
             guard let pos = firstSense?.pos, pos.isEmpty == false else { return nil }
             return pos.components(separatedBy: ",")
                 .filter { $0.isEmpty == false }
+                .prefix(2)
                 .map { Self.titleCased(JMdictTagExpander.expand($0)) }
                 .joined(separator: " · ")
         }()
         let glossText = (firstSense?.glosses ?? []).prefix(3).joined(separator: ", ")
 
-        VStack(alignment: .leading, spacing: 2) {
-            if let relationLabel {
-                Text(relationLabel)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color.accentColor.opacity(0.15), in: Capsule())
-            }
-            if let posLabel {
-                Text(posLabel)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
-            }
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(surface)
-                    .font(.body.weight(.medium))
-                if let reading, reading != surface {
-                    Text(reading)
-                        .font(.caption)
+        // The headword with furigana (and the relationship badge) on top, the meaning under it, the part
+        // of speech last and quiet; the chevron sits centred against the block.
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                // The renderer pads its text (4 pt left, 8 pt below); pulling that back lines the
+                // headword up with the lines under it and closes the gap. It sizes itself from the width
+                // it is offered, so it must not be given a fixed size.
+                RelatedWordRubyText(
+                    surface: surface,
+                    segmenter: segmenter,
+                    surfaceReadingData: surfaceReadingData,
+                    kanjiReadingFallback: kanjiReadingFallback
+                )
+                .padding(.leading, -4)
+                .padding(.bottom, -6)
+                if glossText.isEmpty == false {
+                    Text(glossText)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 8)
-                // Chevron signals the row is tappable (call sites wrap in a Button that opens
-                // a nested WordDetailView for the related entry). Tertiary tone matches the
-                // kanji-row chevron in kanjiRowContent above.
-                Image(systemName: "chevron.right")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                if posLabel != nil || relationLabel != nil {
+                    HStack(spacing: 6) {
+                        if let relationLabel {
+                            Text(relationLabel)
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(Color.accentColor)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1)
+                                .background(Color.accentColor.opacity(0.15), in: Capsule())
+                        }
+                        if let posLabel {
+                            Text(posLabel)
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                }
             }
-            if glossText.isEmpty == false {
-                Text(glossText)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-            }
+            Spacer(minLength: 8)
+            // Chevron signals the row is tappable (call sites wrap in a Button that opens
+            // a nested WordDetailView for the related entry). Tertiary tone matches the
+            // kanji-row chevron in kanjiRowContent above.
+            Image(systemName: "chevron.right")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
         }
         .padding(.vertical, 2)
         // Make the full row hit-testable, not just the rendered text — without this, taps in

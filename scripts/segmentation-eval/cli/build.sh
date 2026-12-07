@@ -5,9 +5,6 @@
 # If the compiler reports a missing type, add that file to cli/kioku-sources.txt.
 set -e
 HERE=${0:a:h}; ROOT=${HERE:h:h:h}; SRC=$ROOT/Kioku; WORK=${HERE:h}/work
-# segcli reads Resources/dictionary.sqlite; fetch the pinned release if it isn't there. With DB set
-# (generate_db.py counting the usage tables) segcli reads that database instead, so nothing is fetched.
-[ -n "$DB" ] || bash $ROOT/scripts/ensure_dictionary.sh
 mkdir -p $WORK/build
 sed -e 's/private func absorbingBoundCharacters/func absorbingBoundCharacters/' \
   $SRC/Dictionary/Segmenter/Segmenter.swift > $WORK/build/Segmenter.swift
@@ -32,5 +29,17 @@ for f in $(cat $HERE/kioku-sources.txt); do
 done
 # WordOfTheDayMirror lives in Shared/ (also compiled into the widget), outside Kioku/.
 FILES+=($ROOT/Shared/WordOfTheDayMirror.swift)
-swiftc -O -o $WORK/segcli $FILES $HERE/Stub.swift $WORK/build/main.swift -lsqlite3
+swiftc -O -o $WORK/segcli.bin $FILES $HERE/Stub.swift $WORK/build/main.swift -lsqlite3
+# work/segcli is a wrapper: without DB it downloads the pinned dictionary to a temp folder and deletes it on exit.
+cat > $WORK/segcli <<WRAPPER
+#!/bin/zsh
+if [[ -z "\$DB" ]]; then
+  TMP=\$(mktemp -d) || exit 1
+  trap 'rm -rf "\$TMP"' EXIT INT TERM
+  bash "$ROOT/scripts/ensure_dictionary.sh" "\$TMP/dictionary.sqlite" >&2 || exit 1
+  export DB="\$TMP/dictionary.sqlite"
+fi
+"$WORK/segcli.bin" "\$@"
+WRAPPER
+chmod +x $WORK/segcli
 echo "built $WORK/segcli"

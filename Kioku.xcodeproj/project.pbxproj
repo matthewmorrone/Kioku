@@ -16,7 +16,6 @@
 		C0FFEE0000000000000001E2 /* SharedInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000001D0 /* SharedInbox.swift */; };
 		C0FFEE0000000000000001E3 /* SharedInboxItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000001D1 /* SharedInboxItem.swift */; };
 		E32B0CE32F57BC070020F5C2 /* data-manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = E32B0CDE2F57BC070020F5C2 /* data-manifest.json */; };
-		E3D1C7002F4DFDB8005FDA11 /* dictionary.sqlite in Resources */ = {isa = PBXBuildFile; fileRef = E32B0CDF2F57BC070020F5C2 /* dictionary.sqlite */; };
 		E4WKA00012FA0000200000001 /* LyricAlignment in Frameworks */ = {isa = PBXBuildFile; productRef = E4WKA00022FA0000200000002 /* LyricAlignment */; };
 		E7A5E0012FB0000000000001 /* extras.json in Resources */ = {isa = PBXBuildFile; fileRef = E7A5E0022FB0000000000002 /* extras.json */; };
 		Z1NN1A0012FB0000200000001 /* Zinnia-Swift in Frameworks */ = {isa = PBXBuildFile; productRef = Z1NN1A0022FB0000200000002 /* Zinnia-Swift */; };
@@ -79,7 +78,6 @@
 		E3070AF52F4DFDB8005FD323 /* KiokuTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KiokuTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E3070AFF2F4DFDB8005FD323 /* KiokuUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KiokuUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E32B0CDE2F57BC070020F5C2 /* data-manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "data-manifest.json"; sourceTree = "<group>"; };
-		E32B0CDF2F57BC070020F5C2 /* dictionary.sqlite */ = {isa = PBXFileReference; lastKnownFileType = file; path = dictionary.sqlite; sourceTree = "<group>"; };
 		E32B0CE02F57BC070020F5C2 /* generate_db.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = generate_db.py; sourceTree = "<group>"; };
 		E32D09B42F638C1600788CAE /* Kioku.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = Kioku.xcodeproj; sourceTree = "<group>"; };
 		E32D0BBB2F668D7400788CAE /* Kioku.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = Kioku.xcodeproj; sourceTree = "<group>"; };
@@ -230,7 +228,6 @@
 			isa = PBXGroup;
 			children = (
 				E32B0CDE2F57BC070020F5C2 /* data-manifest.json */,
-				E32B0CDF2F57BC070020F5C2 /* dictionary.sqlite */,
 				E7A5E0022FB0000000000002 /* extras.json */,
 				E32B0CE02F57BC070020F5C2 /* generate_db.py */,
 				Z1NN1A1022FB0000200000002 /* handwriting-ja.model */,
@@ -342,8 +339,8 @@
 			buildPhases = (
 				E3070AF12F4DFDB8005FD323 /* Sources */,
 				E3070AF22F4DFDB8005FD323 /* Frameworks */,
-				F5A9C1DB2F90000300ABCDEF /* Fetch Pinned Dictionary */,
 				E3070AF32F4DFDB8005FD323 /* Resources */,
+				F5A9C1DB2F90000300ABCDEF /* Fetch Pinned Dictionary */,
 			);
 			buildRules = (
 			);
@@ -475,7 +472,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				E3D1C7002F4DFDB8005FDA11 /* dictionary.sqlite in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -523,11 +519,11 @@
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				$SRCROOT/Resources/dictionary.sqlite,
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/dictionary.sqlite",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# The test bundle carries Resources/dictionary.sqlite; fetch the pinned release when it is missing\n# or doesn't match the pin. Never regenerates: rebuilding the dictionary is a deliberate\n# Resources/generate_db.py run. The app itself downloads its dictionary at runtime.\nbash \"$SRCROOT/scripts/ensure_dictionary.sh\" || { echo \"error: ensure_dictionary.sh failed (could not download dictionary from its pinned GitHub Release)\" >&2; exit 1; }\n";
+			shellScript = "# Download the pinned dictionary straight into the test bundle, never into the repo, when missing\n# or doesn't match the pin. Never regenerates: rebuilding the dictionary is a deliberate\n# Resources/generate_db.py run. The app itself downloads its dictionary at runtime.\nbash \"$SRCROOT/scripts/ensure_dictionary.sh\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/dictionary.sqlite\" || { echo \"error: ensure_dictionary.sh failed (could not download dictionary from its pinned GitHub Release)\" >&2; exit 1; }\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

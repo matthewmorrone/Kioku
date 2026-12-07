@@ -75,7 +75,7 @@ extension WordDetailView {
         guard let dictionaryStore else { return }
         let surface = piece.lookupSurface
         let mode: LookupMode = ScriptClassifier.containsKanji(surface) ? .kanjiAndKana : .kanaOnly
-        guard let entry = (try? dictionaryStore.lookup(surface: surface, mode: mode))?.first else { return }
+        guard let entry = (logged({ try dictionaryStore.lookup(surface: surface, mode: mode) }))?.first else { return }
         historyStore.record(canonicalEntryID: entry.entryId, surface: entry.primarySearchSurface)
         presentedRelatedSavedWord = ephemeralSavedWord(for: entry)
     }

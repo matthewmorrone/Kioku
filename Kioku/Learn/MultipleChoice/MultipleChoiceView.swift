@@ -34,6 +34,9 @@ struct MultipleChoiceQuestion: Identifiable {
 struct MultipleChoiceView: View {
     let dictionaryStore: DictionaryStore?
     let segmenter: (any TextSegmenting)?
+    // Finds wrong answers close in meaning to the word asked; without it they come from the pools alone.
+    var lexicon: Lexicon? = nil
+    @Environment(\.sharedLexicon) private var sharedLexicon
     // When non-nil, opens directly into a scoped session over these words (Coverage drill-down).
     var presetWords: [SavedWord]? = nil
     // The question cap the Coverage launch sheet's count field settled on; nil means "use the
@@ -528,6 +531,22 @@ struct MultipleChoiceView: View {
         sessionWrong = 0
     }
 
+    // This word's near misses (Lexicon.nearMissEntries) written in the field the question answers in.
+    private func nearMissCandidates(for item: StudyItem, field: StudyField) -> [DistractorCandidate] {
+        let forms = [item.kanji, item.surface, item.kana].compactMap { $0 }
+        let entries = (lexicon ?? sharedLexicon)?.nearMissEntries(forms: forms, ownEntryID: item.id, count: 6) ?? []
+        return entries.compactMap { entry in
+            let text: String? = switch field {
+            case .kanji: entry.firstEverydayKanji?.text
+            case .kana: entry.kanaForms.first?.text
+            case .meaning: entry.senses.first?.glosses.first
+            }
+            let tags = entry.senses.compactMap(\.pos).flatMap { $0.components(separatedBy: ",") }
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+            return text.map { DistractorCandidate(text: $0, wordClass: WordClass.from(posTags: tags)) }
+        }
+    }
+
     // Builds one question per item, drawing up to three distinct distractors from the other
     // items' answer-side strings plus the dictionary-wide supplement. Items the selection can't
     // ask at all, whose prompt and answer would read identically, or whose answer side has no
@@ -574,7 +593,8 @@ struct MultipleChoiceView: View {
             // An English answer also rules out every other meaning of the same word: ただ asked as
             // "ordinary" can't offer "usual", which is the same sense's next gloss.
             let ownMeanings = fields.answer == .meaning ? item.glosses + item.entryGlosses : []
-            var distractorPool = (fieldPools[fields.answer] ?? [])
+            let nearCandidates = nearMissCandidates(for: item, field: fields.answer)
+            var distractorPool = merged(nearCandidates, fieldPools[fields.answer] ?? [])
                 .filter { collidingAnswers.contains($0.text) == false && $0.text != correct }
                 .filter { candidate in
                     ownMeanings.contains { DistractorRefinementPolicy.matchesLoosely($0, candidate.text) } == false
@@ -588,6 +608,10 @@ struct MultipleChoiceView: View {
             // shortlist (rather than an unranked random slice, which could hand the model options
             // no better than what the heuristic already picked).
             distractorPool.shuffle()
+            // Words close in meaning to this one go to the front, since the selector keeps candidate
+            // order among equally good ones. Only those that passed the filters above.
+            let near = Set(nearCandidates.map(\.text))
+            distractorPool = distractorPool.filter { near.contains($0.text) } + distractorPool.filter { near.contains($0.text) == false }
             let ranked = DistractorSelector.choose(
                 from: distractorPool,
                 answer: DistractorCandidate(text: correct, wordClass: item.wordClass),

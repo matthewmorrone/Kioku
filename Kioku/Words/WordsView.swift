@@ -325,6 +325,9 @@ struct WordsView: View {
                 resultsList
             }
             .overlay { loadingCover }
+            #if DEBUG
+            .task { await runWordPageTourIfRequested() }
+            #endif
             .sheet(item: $selectedDetailWord, onDismiss: clearRouteDetailContext) { word in
                 let _ = WOTDDiag.log("sheet PRESENTING entryID=\(word.canonicalEntryID)")
                 WordDetailView(

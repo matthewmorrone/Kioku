@@ -84,6 +84,10 @@ extension ReadView {
                     }
                 }.value
             }
+            // The sense the selected word's sentence points to goes first, where a model is sure of one.
+            SegmentLookupSheet.shared.preferredSenseProvider = { entryID in
+                contextualSenseID(entryID: entryID, at: segmentSelection.selectedSegmentLocation ?? tappedSegmentLocation)
+            }
             // Explain Line closes the lookup sheet and asks the model about the selected word's line.
             SegmentLookupSheet.shared.explainLineHandler = {
                 let line = selectedLineText(fallbackLocation: tappedSegmentLocation)

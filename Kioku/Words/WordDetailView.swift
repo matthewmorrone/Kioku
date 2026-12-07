@@ -14,6 +14,9 @@ struct WordDetailView: View {
     // reuse the Read-tab sheet's reading gathering (ReadingVariants). Nil at call sites that don't
     // have it (Flashcards, Kanji detail) — the switcher simply doesn't appear there.
     var lexicon: Lexicon? = nil
+    @Environment(\.sharedLexicon) private var sharedLexicon
+    // The lexicon passed in, else the app's.
+    var activeLexicon: Lexicon? { lexicon ?? sharedLexicon }
     // Pre-computed sublattice paths from the lookup sheet. When empty, computed from the segmenter.
     var initialSublatticePaths: [[String]] = []
     // Reading data for furigana over example sentences. Defaults to empty maps so call sites
@@ -68,12 +71,20 @@ struct WordDetailView: View {
     @State var personalNoteText: String = ""
     // Not private: read/written by wordDetailMetadataSections's Examples section.
     @State var sentencesExpanded: Bool = false
+    // Whether each candidate example (by its Japanese text) will show, once checked: a sentence that is
+    // another word's example hides itself, so the section counts only those that appear. A sentence not
+    // yet checked is absent.
+    @State var exampleShown: [String: Bool] = [:]
     // Not private: read/written by wordDetailDefinitionSections's Definition section.
     // Caps senses shown per entry — light verbs like する carry dozens of senses that would
     // otherwise push every other section off the initial screen.
     @State var definitionsExpanded: Bool = false
     // Not private: read/written by wordDetailMetadataSections's Related Words section.
     @State var relatedExpanded: Bool = false
+    // The entries nearest this word by word vector, with their relations (Lexicon.relatedNeighbors).
+    @State var relatedNeighbors: [RelatedNeighbor] = []
+    // True when the word vectors couldn't be reached, so Related Words says so.
+    @State var isRelatedUnavailable = false
     // Whether the Names section is open; it starts collapsed.
     @State var namesExpanded: Bool = false
     // Not private: read/written by wordDetailMetadataSections's Kanji section.
@@ -174,13 +185,22 @@ struct WordDetailView: View {
     // (WordDetailView+Sections.swift).
     var savedDisplayData: WordDisplayData? { allDisplayData.first }
 
-    // Splits the kanji-family related entries into a tightly structural group (trans/intrans
-    // verb counterparts and same-stem forms, counterpart first) and the looser remainder that
-    // only shares the headword's primary kanji. Drives the two related-words sections below.
+    // The Related Words list: the transitive/intransitive verb counterparts found among the entries
+    // sharing the headword's kanji, then the vector neighbours whose relation is known. A row without
+    // a label is never listed.
     // Not private: read by wordDetailMetadataSections's Related Words section.
-    var relatedPartition: (structural: [StructuralRelatedEntry], others: [DictionaryEntry]) {
-        guard let saved = savedDisplayData?.entry else { return ([], relatedEntries) }
-        return RelatedWordsOrganizer.partition(saved: saved, related: relatedEntries)
+    var relatedItems: [(entry: DictionaryEntry, relationLabel: String)] {
+        let structural: [(entry: DictionaryEntry, relationLabel: String)] = savedDisplayData.map { data in
+            RelatedWordsOrganizer.partition(saved: data.entry, related: relatedEntries).structural.compactMap { item in
+                RelatedWordsOrganizer.label(for: item.relation).map { (item.entry, $0) }
+            }
+        } ?? []
+        let taken = Set(structural.map(\.entry.entryId))
+        let neighbors = relatedNeighbors.compactMap { neighbor -> (entry: DictionaryEntry, relationLabel: String)? in
+            guard taken.contains(neighbor.entry.entryId) == false, let relation = neighbor.relation else { return nil }
+            return (neighbor.entry, relation.label)
+        }
+        return structural + neighbors.prefix(20)
     }
 
     // Distinct part-of-speech labels across the saved entry's senses, in first-seen order,
@@ -292,7 +312,7 @@ struct WordDetailView: View {
     // Not private: read by wordDetailDefinitionSections's Forms section.
     var conjugationBase: String {
         if isMultiWordForm, let multiWordConjugation { return multiWordConjugation.base }
-        return lexicon?.inflectionInfo(surface: word.surface)?.lemma ?? word.surface
+        return activeLexicon?.inflectionInfo(surface: word.surface)?.lemma ?? word.surface
     }
 
     // The entry whose parts of speech decide how this page conjugates: the saved entry, or for a
@@ -339,7 +359,7 @@ struct WordDetailView: View {
                         reading: sameSpellingPageReadings[page.canonicalEntryID],
                         dictionaryStore: dictionaryStore,
                         segmenter: segmenter,
-                        lexicon: lexicon,
+                        lexicon: activeLexicon,
                         surfaceReadingData: surfaceReadingData,
                         kanjiReadingFallback: kanjiReadingFallback,
                         noteID: noteID,
@@ -372,11 +392,11 @@ struct WordDetailView: View {
             let lemma: String? = {
                 // Helper words folded into the form (起こりそう → 起こる + そう), named like the
                 // lookup sheet names them, also for a word with its own entry (思い出す → 思う + 出す).
-                if let composed = lexicon?.lemmaLine(surface: word.surface) { return composed }
+                if let composed = activeLexicon?.lemmaLine(surface: word.surface) { return composed }
                 if surfaceIsBaseForm { return nil }
                 if ScriptClassifier.containsKanji(word.surface) == false {
                     // The kana form the surface deinflects to (きみ's 黍 entry is きみ, not きび), as the sheet names it.
-                    if let found = lexicon?.inflectionInfo(surface: word.surface)?.lemma,
+                    if let found = activeLexicon?.inflectionInfo(surface: word.surface)?.lemma,
                        entry?.kanaForms.contains(where: { $0.text == found }) == true {
                         return found
                     }
@@ -392,7 +412,7 @@ struct WordDetailView: View {
             // muddier than the lemma line under the headword.
             let formDescription: String? = {
                 guard derivation?.compoundVerbParts == nil,
-                      let lexicon,
+                      let lexicon = activeLexicon,
                       let info = lexicon.inflectionInfo(surface: word.surface),
                       info.lemma != word.surface else { return nil }
                 let described = InflectionFormNames.describe(info.chain)
@@ -573,7 +593,7 @@ struct WordDetailView: View {
                     reading: nil,
                     dictionaryStore: dictionaryStore,
                     segmenter: segmenter,
-                    lexicon: lexicon,
+                    lexicon: activeLexicon,
                     surfaceReadingData: surfaceReadingData,
                     kanjiReadingFallback: kanjiReadingFallback,
                     noteID: noteID

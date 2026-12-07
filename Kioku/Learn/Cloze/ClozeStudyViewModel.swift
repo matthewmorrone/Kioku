@@ -302,7 +302,13 @@ final class ClozeStudyViewModel: ObservableObject {
             }.value
         }
         let useKanji = ScriptClassifier.containsKanji(blank.surface)
-        let candidates = (conjugatingPoolRows ?? []).compactMap { row -> (text: String, posTags: [String])? in
+        // Words close in meaning to the blank come first (inflectLike keeps candidate order), then the
+        // dictionary-wide pool in random order.
+        let near = (lexicon.nearMissEntries(forms: [blank.lemma ?? blank.surface], count: count * 3)).compactMap { entry -> (text: String, posTags: [String])? in
+            guard let text = useKanji ? entry.firstEverydayKanji?.text : entry.kanaForms.first?.text else { return nil }
+            return (text: text, posTags: Self.posTags(of: entry))
+        }
+        let candidates = near.shuffled() + (conjugatingPoolRows ?? []).compactMap { row -> (text: String, posTags: [String])? in
             guard let text = useKanji ? row.kanji : row.kana else { return nil }
             return (text: text, posTags: row.posTags)
         }.shuffled()
@@ -331,7 +337,13 @@ final class ClozeStudyViewModel: ObservableObject {
             dictionaryPool = await LearnWordPool.fetchDictionaryDistractorPool(dictionaryStore: store)
         }
         let field: StudyField = ScriptClassifier.containsKanji(trimmed) ? .kanji : .kana
-        let pool = (dictionaryPool?[field] ?? []).filter { $0.text != trimmed }.shuffled()
+        // Words close in meaning lead the pool: the selector keeps candidate order among equally good ones.
+        let near = (lexicon?.nearMissEntries(forms: [trimmed], count: count * 3) ?? []).compactMap { entry -> DistractorCandidate? in
+            guard let text = field == .kanji ? entry.firstEverydayKanji?.text : entry.kanaForms.first?.text, text != trimmed else { return nil }
+            return DistractorCandidate(text: text, wordClass: WordClass.from(posTags: Self.posTags(of: entry)))
+        }
+        let nearTexts = Set(near.map(\.text))
+        let pool = near.shuffled() + (dictionaryPool?[field] ?? []).filter { $0.text != trimmed && nearTexts.contains($0.text) == false }.shuffled()
         return DistractorSelector.choose(
             from: pool,
             answer: DistractorCandidate(text: trimmed, wordClass: wordClass),
@@ -348,12 +360,16 @@ final class ClozeStudyViewModel: ObservableObject {
               let entry = entries.first(where: { entry in
                   entry.kanjiForms.contains { $0.text == surface } || entry.kanaForms.contains { $0.text == surface }
               }) else { return nil }
-        let posTags = entry.senses
+        return WordClass.from(posTags: posTags(of: entry))
+    }
+
+    // Every JMdict part-of-speech tag across an entry's senses.
+    private nonisolated static func posTags(of entry: DictionaryEntry) -> [String] {
+        entry.senses
             .compactMap(\.pos)
             .flatMap { $0.components(separatedBy: ",") }
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { $0.isEmpty == false }
-        return WordClass.from(posTags: posTags)
     }
 
     // Returns up to 12 unique words from the sentence as distractors.

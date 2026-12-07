@@ -281,7 +281,7 @@ extension SegmentLookupSheet {
             return
         }
 
-        let visibleSenses = DictionaryEntry.sensesLeadingWithKanaUsage(
+        var visibleSenses = DictionaryEntry.sensesLeadingWithKanaUsage(
             currentSheetDictionaryEntry?.senses(forReading: selectedReading, kanji: selectedKanji) ?? [],
             surface: surface
         ).filter { $0.glosses.isEmpty == false }
@@ -311,6 +311,12 @@ extension SegmentLookupSheet {
             }
             middleContentStack.superview?.isHidden = true
             return
+        }
+
+        // The sense this sentence uses, when the words around it say so, moves to the top.
+        if let entryID = currentSheetDictionaryEntry?.entryId, let senseID = preferredSenseProvider?(entryID),
+           let index = visibleSenses.firstIndex(where: { $0.senseID == senseID }), index > 0 {
+            visibleSenses.insert(visibleSenses.remove(at: index), at: 0)
         }
 
         let measuredContentWidth = sheetContentWidth()

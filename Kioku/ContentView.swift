@@ -146,6 +146,7 @@ struct ContentView: View {
             }
         }
         // Vermilion accent app-wide when the Japanese Theme is on (and the system accent when off).
+        .environment(\.sharedLexicon, readResources.lexicon)
         // On iOS 26 SwiftUI's TabView applies its own tint that overrides both the AccentColor asset
         // and UITabBar.appearance(), so the tint must be set explicitly here.
         .themedTint()
@@ -179,6 +180,10 @@ struct ContentView: View {
                 lastActiveNoteID = seeded.uuidString
             }
             restoreLastActiveNote()
+            #if DEBUG
+            // A word page tour (WordPageTour) runs from the Words screen, so it must be the one showing.
+            if WordPageTour.isRequested { selectedTab = .words }
+            #endif
             syncSpotlight()
             TourCoordinator.shared.startIfUnseen(selectedTab)
             // A Siri launch can raise the request before this view exists to observe the change.

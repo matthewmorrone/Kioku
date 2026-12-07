@@ -21,13 +21,29 @@ nonisolated final class ReadingContextTable: Sendable {
     // (PhraseReadingEvidence): 態をみろ read ざま spells ざまをみろ.
     static let phraseVote = 2.0
 
+    // How sure a sense model must be before its sense goes first (sense_model.py's CONFIDENCE).
+    static let senseConfidence = 0.8
+
     // The word vectors the features are built from.
     let vectors: WordVectorTable
     // Per kanji run, its readings' counts and models.
     private let readingsByKanji: [String: [String: ReadingModelEntry]]
 
+    // Per entry, each sense a model was learnt for.
+    private let sensesByEntry: [Int64: [(senseID: Int64, bias: Float, weights: [Float])]]
+
     // Builds the table from its rows; a weights blob of the wrong length is skipped and logged.
-    init(rows: [ReadingContextRow], vectors: WordVectorTable) {
+    init(rows: [ReadingContextRow], vectors: WordVectorTable, senseRows: [SenseContextRow] = []) {
+        var sensesByEntry: [Int64: [(senseID: Int64, bias: Float, weights: [Float])]] = [:]
+        for row in senseRows {
+            guard row.weights.count == ReadingContext.featureCount * MemoryLayout<Float>.size else {
+                AppLog.error(.segmentation, "sense_contexts: skipping weights of entry \(row.entryID), \(row.weights.count) bytes")
+                continue
+            }
+            let weights = row.weights.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+            sensesByEntry[row.entryID, default: []].append((row.senseID, row.bias, weights))
+        }
+        self.sensesByEntry = sensesByEntry
         var readingsByKanji: [String: [String: ReadingModelEntry]] = [:]
         for row in rows {
             var weights: [Float]?
@@ -54,11 +70,21 @@ nonisolated final class ReadingContextTable: Sendable {
                 return nil
             }
             guard let vectors = WordVectorTable.load(from: store) else { return nil }
-            return ReadingContextTable(rows: rows, vectors: vectors)
+            return ReadingContextTable(rows: rows, vectors: vectors, senseRows: try store.fetchSenseContexts())
         } catch {
             AppLog.error(.segmentation, "reading_contexts failed to load: \(error)")
             return nil
         }
+    }
+
+    // The sense of an entry this context points to, only when its model is at least `senseConfidence`
+    // sure; nil for an entry without a model or a close call.
+    func preferredSense(entryID: Int64, context: ReadingContext) -> Int64? {
+        guard let senses = sensesByEntry[entryID] else { return nil }
+        let logits = senses.map { (senseID: $0.senseID, logit: Double($0.bias) + context.dot($0.weights)) }
+        guard let best = logits.max(by: { $0.logit < $1.logit }) else { return nil }
+        let probability = 1 / logits.reduce(0) { $0 + exp($1.logit - best.logit) }
+        return probability >= Self.senseConfidence ? best.senseID : nil
     }
 
     // The reading with the highest total; the earlier one on a tie, so the frequency order breaks it.

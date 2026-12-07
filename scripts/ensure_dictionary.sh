@@ -17,7 +17,8 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SQLITE="$ROOT_DIR/Resources/dictionary.sqlite"
+SQLITE="${1:-$ROOT_DIR/Resources/dictionary.sqlite}"
+mkdir -p "$(dirname "$SQLITE")"
 PIN_SOURCE="$ROOT_DIR/Kioku/Dictionary/DictionaryDownloadManager.swift"
 
 RELEASE_TAG=$(python3 -c "

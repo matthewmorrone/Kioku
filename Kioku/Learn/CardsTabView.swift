@@ -131,7 +131,7 @@ struct LearnPagerView: View {
                     .onPreferenceChange(CardsPageDotsHiddenPreferenceKey.self) { dotsHiddenByPage[.flashcards] = $0 }
                     .onPreferenceChange(CardsStudySessionActivePreferenceKey.self) { sessionActiveByPage[.flashcards] = $0 }
                 mounted(.multipleChoice, width: width) {
-                    MultipleChoiceView(dictionaryStore: dictionaryStore, segmenter: segmenter)
+                    MultipleChoiceView(dictionaryStore: dictionaryStore, segmenter: segmenter, lexicon: lexicon)
                 }
                     .onPreferenceChange(CardsPageDotsHiddenPreferenceKey.self) { dotsHiddenByPage[.multipleChoice] = $0 }
                     .onPreferenceChange(CardsStudySessionActivePreferenceKey.self) { sessionActiveByPage[.multipleChoice] = $0 }

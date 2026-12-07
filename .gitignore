@@ -27,3 +27,4 @@ asc-*.png
 
 # Per-user Xcode state (breakpoints, scheme ordering) — never shared
 **/xcuserdata/
+.word-tour/

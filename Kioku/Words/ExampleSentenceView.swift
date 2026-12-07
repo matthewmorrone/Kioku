@@ -97,8 +97,8 @@ struct ExampleSentenceView: View {
     // accepted readings. A run reaching past the highlight (七十五日 read しちじゅうごにち holds 五日)
     // counts whole, so it matches only when it contains an accepted reading. Kana highlights carry no
     // ruby, so they never mismatch.
-    private var isReadingMismatch: Bool {
-        guard isHighlightVerified == false, acceptedReadings.isEmpty == false, let cache, let range = highlightRange else { return false }
+    func isReadingMismatch(in cache: LineFuriganaCache) -> Bool {
+        guard isHighlightVerified == false, acceptedReadings.isEmpty == false, let range = highlightRange else { return false }
         let ruby = cache.furiganaBySegmentLocation
             .filter { location, _ in
                 let length = cache.furiganaLengthBySegmentLocation[location] ?? 1
@@ -126,8 +126,8 @@ struct ExampleSentenceView: View {
     // True when a kana highlight sits inside a longer word of the sentence (よ inside よる, の inside
     // のんびり): that sentence is an example of the longer word, not of the one being shown. Kanji
     // highlights are left to the reading check above.
-    private var isHighlightInsideLongerWord: Bool {
-        guard isHighlightVerified == false, let cache, let range = highlightRange,
+    func isHighlightInsideLongerWord(in cache: LineFuriganaCache) -> Bool {
+        guard isHighlightVerified == false, let range = highlightRange,
               ScriptClassifier.isPureKana((japanese as NSString).substring(with: range)) else { return false }
         return cache.segmentationRanges.contains { segment in
             let segmentRange = NSRange(segment, in: japanese)
@@ -137,7 +137,7 @@ struct ExampleSentenceView: View {
 
     var body: some View {
         Group {
-            if isReadingMismatch == false && isHighlightInsideLongerWord == false {
+            if cache.map({ isReadingMismatch(in: $0) == false && isHighlightInsideLongerWord(in: $0) == false }) ?? true {
                 rowContent
             }
         }
@@ -250,14 +250,23 @@ struct ExampleSentenceView: View {
     // exactly as SongStepperView does. Synchronous and cheap (preloaded reading map).
     private func computeCacheIfNeeded() {
         guard cache == nil else { return }
+        let resolved = resolve()
+        accentRange = resolved.accentRange
+        underlinedRanges = resolved.underlinedRanges
+        cache = resolved.cache
+    }
+
+    // Everything the row draws from the sentence: its furigana cache, the accent range and the
+    // underlined segments. An empty cache when there is no segmenter, so the row falls back to plain text.
+    private func resolve() -> (cache: LineFuriganaCache, accentRange: NSRange?, underlinedRanges: [NSRange]) {
         guard let segmenter, japanese.isEmpty == false else {
-            cache = LineFuriganaCache(
+            let empty = LineFuriganaCache(
                 sourceText: japanese,
                 segmentationRanges: [],
                 furiganaBySegmentLocation: [:],
                 furiganaLengthBySegmentLocation: [:]
             )
-            return
+            return (empty, nil, [])
         }
         let edges = segmenter.longestMatchEdges(for: japanese)
         let resolved = FuriganaResolver(
@@ -270,14 +279,24 @@ struct ExampleSentenceView: View {
         )
         let split = splitRubyAtHighlight(byLocation: resolved.byLocation, lengthByLocation: resolved.lengthByLocation)
         let ranges = edges.map { $0.start..<$0.end }
-        accentRange = accentRangeIncludingNumber(in: ranges)
-        underlinedRanges = entryBackedRanges(in: ranges)
-        cache = LineFuriganaCache(
+        let accent = accentRangeIncludingNumber(in: ranges)
+        let built = LineFuriganaCache(
             sourceText: japanese,
             segmentationRanges: ranges,
             furiganaBySegmentLocation: split.byLocation,
             furiganaLengthBySegmentLocation: split.lengthByLocation
         )
+        return (built, accent, entryBackedRanges(in: ranges, accent: accent))
+    }
+
+    // Whether the sentence will show at all: false for one that is another word's example (the
+    // highlighted word is read otherwise, or sits inside a longer word). The Examples section asks this
+    // for every candidate before counting, so its first three and its "Show N more" count only
+    // sentences that appear.
+    func isShown() async -> Bool {
+        await segmenter?.waitUntilLoaded()
+        let built = resolve().cache
+        return isReadingMismatch(in: built) == false && isHighlightInsideLongerWord(in: built) == false
     }
 
     // The highlighted word widened over the digits that precede it in its own segment: 3発 is one word
@@ -298,9 +317,9 @@ struct ExampleSentenceView: View {
 
     // The segments whose surface has a dictionary entry, as UTF-16 ranges for the underline, minus
     // any touching the accent-colored highlighted word (which is marked by colour instead).
-    private func entryBackedRanges(in segments: [Range<String.Index>]) -> [NSRange] {
+    private func entryBackedRanges(in segments: [Range<String.Index>], accent: NSRange?) -> [NSRange] {
         guard let hasEntry else { return [] }
-        let subject = accentRange ?? highlightRange
+        let subject = accent ?? highlightRange
         return segments.compactMap { segment in
             let range = NSRange(segment, in: japanese)
             if let subject, NSIntersectionRange(range, subject).length > 0 { return nil }

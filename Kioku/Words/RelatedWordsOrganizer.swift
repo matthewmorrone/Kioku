@@ -80,6 +80,40 @@ nonisolated public enum RelatedWordsOrganizer {
         }
     }
 
+    // What the two entries themselves show of how a vector neighbour relates, for pairs WordNet does
+    // not connect: a synonym when they share an English gloss (食う for 食べる, both "eat"), containing
+    // the word when a spelling holds the surface on screen (町医者 for 医者). Nil otherwise, because
+    // closeness in the vectors says nothing about the kind of relationship.
+    static func semanticLabel(for candidate: DictionaryEntry, saved: DictionaryEntry, surface: String) -> WordRelation? {
+        let savedGlosses = glossKeys(of: saved)
+        if savedGlosses.isEmpty == false, glossKeys(of: candidate).isDisjoint(with: savedGlosses) == false {
+            return .synonym
+        }
+        let spellings = candidate.kanjiForms.map(\.text) + candidate.kanaForms.map(\.text)
+        if surface.isEmpty == false, spellings.contains(where: { $0 != surface && $0.contains(surface) }) {
+            return .containsWord
+        }
+        return nil
+    }
+
+    // The entry's English glosses reduced to comparable keys: lowercased, parentheticals dropped and a
+    // leading "to " removed, so "to eat" and "eat (food)" meet.
+    static func glossKeys(of entry: DictionaryEntry) -> Set<String> {
+        var keys: Set<String> = []
+        for sense in entry.senses {
+            for gloss in sense.glosses {
+                var key = gloss.lowercased()
+                while let open = key.firstIndex(of: "("), let close = key[open...].firstIndex(of: ")") {
+                    key.removeSubrange(open...close)
+                }
+                key = key.trimmingCharacters(in: .whitespaces)
+                if key.hasPrefix("to ") { key.removeFirst(3) }
+                if key.isEmpty == false { keys.insert(key) }
+            }
+        }
+        return keys
+    }
+
     // The entry's kanji-only skeleton: its preferred kanji headword with all kana (okurigana)
     // stripped. Transitive/intransitive pairs share an identical skeleton and differ only in
     // okurigana (上げる/上がる → 上, 待ち合わせる/待ち合わす → 待合), which makes skeleton equality a

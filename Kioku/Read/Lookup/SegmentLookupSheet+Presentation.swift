@@ -28,6 +28,7 @@ extension SegmentLookupSheet {
         let capturedGlossGuessProvider = self.glossGuessProvider
         let capturedNameLookupProvider = self.nameLookupProvider
         let capturedSpellingGuessProvider = self.spellingGuessProvider
+        let capturedPreferredSenseProvider = self.preferredSenseProvider
         let capturedLearnSpellingHandler = self.learnSpellingHandler
         let capturedExplainLineHandler = self.explainLineHandler
         let capturedSheetLemmaInfoProvider = self.sheetLemmaInfoProvider
@@ -62,6 +63,7 @@ extension SegmentLookupSheet {
             self.glossGuessProvider = capturedGlossGuessProvider
             self.nameLookupProvider = capturedNameLookupProvider
             self.spellingGuessProvider = capturedSpellingGuessProvider
+            self.preferredSenseProvider = capturedPreferredSenseProvider
             self.learnSpellingHandler = capturedLearnSpellingHandler
             self.explainLineHandler = capturedExplainLineHandler
             self.sheetLemmaInfoProvider = capturedSheetLemmaInfoProvider
@@ -227,6 +229,7 @@ extension SegmentLookupSheet {
         glossGuessProvider = nil
         nameLookupProvider = nil
         spellingGuessProvider = nil
+        preferredSenseProvider = nil
         learnSpellingHandler = nil
         explainLineHandler = nil
         glossGuessTask?.cancel()

@@ -64,6 +64,13 @@ nonisolated enum Attributions {
             sourceURL: "https://fasttext.cc/docs/en/crawl-vectors.html"
         ),
         Dataset(
+            name: "Japanese WordNet",
+            description: "Words grouped by meaning and the links between meanings, which name how a related word relates.",
+            license: "NICT, Francis Bond, Takayuki Kuribayashi and contributors; links from Princeton WordNet 3.0",
+            sourceURL: "https://bond-lab.github.io/wnja/",
+            licenseTextFile: "WordNet"
+        ),
+        Dataset(
             name: "Jiten Frequency List",
             description: "Word-frequency rankings from anime, drama, film, novels and visual novels, for difficulty grading and ranking.",
             license: "Jiten — CC BY-SA 4.0",

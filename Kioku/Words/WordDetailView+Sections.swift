@@ -46,7 +46,7 @@ extension WordDetailView {
     // sections of the first word, which would pass for the whole form's.
     @ViewBuilder
     var wordPartsSection: some View {
-        if let line = compositeGlossLemmaLine, let parts = lexicon?.lemmaLineComponents(line) {
+        if let line = compositeGlossLemmaLine, let parts = activeLexicon?.lemmaLineComponents(line) {
             Section("Components") {
                 compositeGlossRow
                 ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
@@ -82,29 +82,21 @@ extension WordDetailView {
         // read as an example of the word. A word that is itself a dictionary entry (生まれ変わる) takes
         // no part sentences either; only a multi-word form borrows one from each of its parts.
         let extras = own.isEmpty || isMultiWordForm == false ? [] : componentSentences.filter { extra in own.contains { $0.japanese == extra.japanese } == false }
-        let unrouted = Array(own.prefix(1)) + extras + Array(own.dropFirst())
+        let candidates = Array(own.prefix(1)) + extras + Array(own.dropFirst())
+        // Only sentences that will appear count: those found to hide are dropped before the first three
+        // are taken and before "Show N more" is counted, so the label never promises more than it reveals.
+        let unrouted = candidates.filter { exampleShown[exampleKey($0)] != false }
+        // The label waits until every candidate has been checked, or its count could still change.
+        let allChecked = candidates.allSatisfy { exampleShown[exampleKey($0)] != nil }
         if unrouted.isEmpty == false {
             // Up to three examples show before the button; a multi-word form always shows its one per part.
             let collapsedCount = max(3, 1 + extras.count)
             let shown = sentencesExpanded ? unrouted : Array(unrouted.prefix(collapsedCount))
             Section("Examples") {
                 ForEach(shown, id: \.japanese) { pair in
-                    ExampleSentenceView(
-                        japanese: pair.japanese,
-                        english: pair.english,
-                        highlightSurfaces: (pair.highlight.map { [$0] } ?? []) + exampleHighlightSurfaces,
-                        acceptedReadings: exampleAcceptedReadings,
-                        isHighlightVerified: pair.highlight != nil,
-                        segmenter: segmenter,
-                        surfaceReadingData: surfaceReadingData,
-                        kanjiReadingFallback: kanjiReadingFallback,
-                        textSize: 17,
-                        onSpeak: { speak($0) },
-                        onOpenWord: { openExampleWord($0) },
-                        hasEntry: { exampleEntry(for: $0) != nil }
-                    )
+                    exampleRow(pair)
                 }
-                if unrouted.count > collapsedCount {
+                if allChecked && unrouted.count > collapsedCount {
                     Button(sentencesExpanded ? "Show fewer" : "Show \(unrouted.count - collapsedCount) more…") {
                         sentencesExpanded.toggle()
                     }
@@ -112,6 +104,43 @@ extension WordDetailView {
                     .foregroundStyle(Color.accentColor)
                 }
             }
+            .task(id: candidates.map(exampleKey)) { await checkExamples(candidates) }
+        } else if candidates.isEmpty == false && allChecked == false {
+            Color.clear.frame(height: 0).task(id: candidates.map(exampleKey)) { await checkExamples(candidates) }
+        }
+    }
+
+    // One example sentence row of the Examples section.
+    func exampleRow(_ pair: SentencePair) -> ExampleSentenceView {
+        ExampleSentenceView(
+            japanese: pair.japanese,
+            english: pair.english,
+            highlightSurfaces: (pair.highlight.map { [$0] } ?? []) + exampleHighlightSurfaces,
+            acceptedReadings: exampleAcceptedReadings,
+            isHighlightVerified: pair.highlight != nil,
+            segmenter: segmenter,
+            surfaceReadingData: surfaceReadingData,
+            kanjiReadingFallback: kanjiReadingFallback,
+            textSize: 17,
+            onSpeak: { speak($0) },
+            onOpenWord: { openExampleWord($0) },
+            hasEntry: { exampleEntry(for: $0) != nil }
+        )
+    }
+
+    // What a candidate's check is stored under: its text plus the readings the page accepts for the word,
+    // since the same sentence can show for one reading of a word and hide for another.
+    func exampleKey(_ pair: SentencePair) -> String {
+        pair.japanese + "|" + exampleAcceptedReadings.joined(separator: ",")
+    }
+
+    // Asks each candidate example whether it will show, recording the answers so the Examples section
+    // can fill its first three and count its remainder from sentences that appear.
+    func checkExamples(_ candidates: [SentencePair]) async {
+        for pair in candidates where exampleShown[exampleKey(pair)] == nil {
+            let shows = await exampleRow(pair).isShown()
+            if Task.isCancelled { return }
+            exampleShown[exampleKey(pair)] = shows
         }
     }
 
@@ -426,17 +455,18 @@ extension WordDetailView {
             }
         }
 
-        // Related words in a single "Related Words" list. The entries a learner most
-        // wants — transitive/intransitive verb counterparts and same-stem forms, each
-        // tagged with its relationship — are ordered first, followed by the looser
-        // kanji-family remainder that shares only the primary kanji. The combined list
-        // is capped with a "Show # more…" button. Synonyms (JMdict xref "see also"
+        // Related words in a single "Related Words" list (relatedItems), each tagged with its
+        // relationship, capped with a "Show # more…" button. Synonyms (JMdict xref "see also"
         // cross-references) stay in their own section below.
-        let partition = relatedPartition
-        let relatedItems: [(entry: DictionaryEntry, relationLabel: String?)] =
-            partition.structural.map { ($0.entry, RelatedWordsOrganizer.label(for: $0.relation)) }
-            + partition.others.map { ($0, nil) }
+        let relatedItems = relatedItems
 
+        if isRelatedUnavailable {
+            Section("Related Words") {
+                Label("Related words unavailable (see the log)", systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+        }
         if relatedItems.isEmpty == false {
             let shownRelated = relatedExpanded ? relatedItems : Array(relatedItems.prefix(5))
             Section("Related Words") {

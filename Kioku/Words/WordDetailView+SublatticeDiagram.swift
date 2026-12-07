@@ -198,7 +198,7 @@ extension WordDetailView {
     private func openSublatticeSegment(_ segment: SublatticeSegment) {
         guard let dictionaryStore else { return }
         let mode: LookupMode = ScriptClassifier.containsKanji(segment.text) ? .kanjiAndKana : .kanaOnly
-        guard let entry = (try? dictionaryStore.lookup(surface: segment.text, mode: mode))?.first else { return }
+        guard let entry = (logged({ try dictionaryStore.lookup(surface: segment.text, mode: mode) }))?.first else { return }
         historyStore.record(canonicalEntryID: entry.entryId, surface: entry.primarySearchSurface)
         presentedRelatedSavedWord = ephemeralSavedWord(for: entry)
     }
@@ -359,7 +359,7 @@ extension WordDetailView {
         }
         for transition in transitions {
             let label = DagreEdgeLabel(minlen: max(transition.from.end - transition.from.start, 1), weight: 1)
-            guard (try? graph.setEdge(transition.from.nodeID, transition.to.nodeID, label: label)) != nil else { return nil }
+            guard (logged({ try graph.setEdge(transition.from.nodeID, transition.to.nodeID, label: label) })) != nil else { return nil }
         }
 
         let options = LayoutOptions()
@@ -379,7 +379,7 @@ extension WordDetailView {
         options.ranksep = 34
         options.nodesep = 26
         options.edgesep = 14
-        guard (try? SwiftDagreLayout.layout(graph, options: options)) != nil else { return nil }
+        guard (logged({ try SwiftDagreLayout.layout(graph, options: options) })) != nil else { return nil }
 
         var nodeFrames: [SublatticeSegment: CGRect] = [:]
         for segment in segments {

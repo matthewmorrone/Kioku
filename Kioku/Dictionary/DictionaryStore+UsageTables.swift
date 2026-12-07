@@ -62,6 +62,26 @@ extension DictionaryStore {
         }
     }
 
+    // The sense models (sense_contexts): per entry and sense, a bias and weights over ReadingContext's
+    // features. Empty without the table.
+    nonisolated func fetchSenseContexts() throws -> [SenseContextRow] {
+        try withSerializedDatabaseAccess {
+            guard tableExists("sense_contexts") else { return [] }
+            var statement: OpaquePointer?
+            defer { sqlite3_finalize(statement) }
+            try prepare(sql: "SELECT entry_id, sense_id, bias, weights FROM sense_contexts ORDER BY entry_id, sense_id", statement: &statement)
+            return try stepRows(statement: statement) { stmt in
+                guard let blob = sqlite3_column_blob(stmt, 3) else { return nil }
+                return SenseContextRow(
+                    entryID: sqlite3_column_int64(stmt, 0),
+                    senseID: sqlite3_column_int64(stmt, 1),
+                    bias: Float(sqlite3_column_double(stmt, 2)),
+                    weights: Data(bytes: blob, count: Int(sqlite3_column_bytes(stmt, 3)))
+                )
+            }
+        }
+    }
+
     // Every word with its inverse document frequency and quantised vector (WordVectorTable). Empty
     // without the table.
     nonisolated func fetchWordVectors() throws -> [WordVectorRow] {
@@ -136,4 +156,12 @@ nonisolated struct WordVectorRow: Sendable {
     let word: String
     let inverseDocumentFrequency: Double
     let vector: Data
+}
+
+// One sense_contexts row: an entry, one of its senses, and that sense's model.
+nonisolated struct SenseContextRow: Sendable {
+    let entryID: Int64
+    let senseID: Int64
+    let bias: Float
+    let weights: Data
 }
