@@ -631,6 +631,11 @@ struct WordDetailView: View {
         // Examples/Kanji/…) stays hidden behind the always-on shell. The store becomes non-nil once
         // it finishes loading (ReadResources re-renders the tree), and keying the task on that flip
         // re-runs the load so the content fills in. Mirrors WordsView's `.task(id: dictionaryStore != nil)`.
+        // Also keyed on activeLexicon readiness: the store (Stage 1, fast path) and the lexicon
+        // (Stage 2, full segmenter build) finish loading at different times in ContentView's startup,
+        // so a cold-launch deep link can hit the window where dictionaryStore is ready but
+        // activeLexicon is still nil — loadDisplayData ran once, logged "opened without a lexicon",
+        // and never retried because dictionaryStore != nil alone didn't change again.
         // Also keyed on activeEntryID so tapping a homonym definition (which re-points the card to a
         // different entry) re-runs the load: that re-orders the saved entry to the front and refreshes
         // its sense references / loanword / conjugation data for the newly-active entry.
@@ -639,7 +644,7 @@ struct WordDetailView: View {
         // same entry with a different surface (e.g. its plain lemma, then later an inflected compound)
         // reused the first presentation's stale `derivation` instead of recomputing, since the task id
         // hadn't changed.
-        .task(id: "\(dictionaryStore != nil)|\(activeEntryID)|\(word.surface)") {
+        .task(id: "\(dictionaryStore != nil)|\(activeLexicon != nil)|\(activeEntryID)|\(word.surface)") {
             await loadDisplayData()
             onSameSpellingReady?()
         }
