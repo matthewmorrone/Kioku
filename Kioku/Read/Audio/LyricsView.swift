@@ -145,29 +145,6 @@ struct LyricsView: View {
         controller.duration > 0 ? Int(controller.duration * 1000) : Int.max
     }
 
-    // Formats a millisecond position as M:SS.d (tenths) for the editing-row readouts, where
-    // sub-second precision matters for judging a boundary.
-    private func formatTenths(ms: Int) -> String {
-        let totalTenths = max(0, ms) / 100
-        let s = totalTenths / 10
-        return String(format: "%d:%02d.%d", s / 60, s % 60, totalTenths % 10)
-    }
-
-    // Resolves the word (segment) under a cue-local tap/press location to its cue-local UTF-16
-    // span and text, for the long-press timing menu. Returns nil when the location falls outside
-    // every segment (e.g. trailing whitespace).
-    private func wordSegment(at location: Int?, in cueInput: ActiveCueRenderInput) -> (offset: Int, length: Int, text: String)? {
-        guard let location, cueInput.text.isEmpty == false else { return nil }
-        for range in cueInput.segmentationRanges {
-            let ns = NSRange(range, in: cueInput.text)
-            guard ns.location != NSNotFound else { continue }
-            if location >= ns.location && location < ns.location + ns.length {
-                return (ns.location, ns.length, String(cueInput.text[range]))
-            }
-        }
-        return nil
-    }
-
     // The Read view's text colors (theme or custom), so the active-cue card and the page
     // render identically.
     private var readingColors: ReadingColors {

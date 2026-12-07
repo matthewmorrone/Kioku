@@ -557,31 +557,6 @@ extension ReadView {
         return nil
     }
 
-    // Resolves ordered lookup candidates for the current selected segment by surface first, then lemma fallback.
-    private func currentSelectedLookupCandidates() -> [String] {
-        guard let surface = currentSelectedSurface() else { return [] }
-        // Two-part display lemmas ("泣く + なる", "さがす + つづける") look up by their base part.
-        let lemma = lemmaInfoForCurrentSelectedSegment()?.lemma
-            .components(separatedBy: " + ").first
-        return orderedLookupCandidates(surface: surface, lemma: lemma)
-    }
-
-    // Returns the first query candidate for the current segment that has a dictionary hit.
-    // Uses the same candidate ordering as history recording and Words-tab routing.
-    private func resolvedLookupQueryForCurrentSelectedSegment() -> String? {
-        guard let store = dictionaryStore else { return nil }
-
-        for candidate in currentSelectedLookupCandidates() {
-            let lookupMode: LookupMode = ScriptClassifier.containsKanji(candidate) ? .kanjiAndKana : .kanaOnly
-            if let entries = try? store.lookup(surface: candidate, mode: lookupMode),
-               entries.isEmpty == false {
-                return candidate
-            }
-        }
-
-        return nil
-    }
-
     // The ONE dictionary-entry resolution for an arbitrary surface, shared by every caller that
     // needs to answer "which saved word (if any) does this piece of text refer to" — the lookup
     // sheet's star/learned-state button (via currentSegmentDictionaryEntry, isSegmentSaved

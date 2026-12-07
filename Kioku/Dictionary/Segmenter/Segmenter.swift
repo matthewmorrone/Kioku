@@ -15,7 +15,6 @@ nonisolated final class Segmenter: TextSegmenting, @unchecked Sendable {
     var trie: DictionaryTrie
     var deinflector: Deinflector?
     private let config: SegmenterConfig
-    private let scoring: SegmenterScoring
     // Per-entry POS bitfields loaded from the dictionary; empty when built without metadata.
     var partOfSpeechByEntryID: [Int: UInt64]
     // Surface → unified frequency score (~0–7 Zipf-equivalent; higher = more common), derived from
@@ -88,7 +87,6 @@ nonisolated final class Segmenter: TextSegmenting, @unchecked Sendable {
         deinflector: Deinflector? = nil,
         partOfSpeechByEntryID: [Int: UInt64] = [:],
         config: SegmenterConfig = SegmenterConfig(),
-        scoring: SegmenterScoring = .default,
         frequencyScoreBySurface: [String: Double] = [:],
         commonKanaSurfaces: Set<String> = [],
         transitionTable: SegmenterTransitionTable? = nil
@@ -97,7 +95,6 @@ nonisolated final class Segmenter: TextSegmenting, @unchecked Sendable {
         self.deinflector = deinflector
         self.partOfSpeechByEntryID = partOfSpeechByEntryID
         self.config = config
-        self.scoring = scoring
         self.frequencyScoreBySurface = frequencyScoreBySurface
         self.commonKanaSurfaces = commonKanaSurfaces
         self.transitionTable = transitionTable
@@ -722,22 +719,6 @@ nonisolated final class Segmenter: TextSegmenting, @unchecked Sendable {
         }
 
         return index..<currentIndex
-    }
-
-    // Applies unknown penalty to non-dictionary non-boundary edges so punctuation separators are not over-penalized.
-    private func shouldApplyUnknownSegmentPenalty(_ edge: LatticeEdge) -> Bool {
-        if isDictionaryEdge(edge) { return false }
-
-        for character in edge.surface {
-            if !boundaryCharacters.contains(character) { return true }
-        }
-
-        return false
-    }
-
-    // Determines whether an edge is dictionary-backed without database access.
-    private func isDictionaryEdge(_ edge: LatticeEdge) -> Bool {
-        resolvesSurface(edge.surface)
     }
 
     // Prints greedy longest-match segments line-by-line for segmenter debugging.
