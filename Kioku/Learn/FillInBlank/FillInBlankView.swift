@@ -10,6 +10,9 @@ struct FillInBlankQuestion: Identifiable {
     // The accepted answers: every everyday spelling of the asked kind for a Japanese answer (分かる,
     // 解る); every gloss of the word's selected senses when the answer is English.
     let accepted: [String]
+    // The word's own spellings, which a typed synonym is compared with: kanji where it has them, since
+    // a kana spelling is shared by unrelated words.
+    let wordForms: [String]
     // Whether the word has a kanji form, so answering can tell WordsStore which promotion bar
     // applies (see `QuestionDirection.applicable`).
     let hasKanjiForm: Bool
@@ -38,6 +41,8 @@ struct FillInBlankView: View {
     // wrong answer (a revealed answer isn't recall), but labeled differently so the feedback doesn't
     // accuse them of getting something wrong that they never attempted.
     @State private var didReveal: Bool = false
+    // Set when the typed answer was a synonym of the word asked for.
+    @State private var wasSynonym: Bool = false
     @State private var sessionActive: Bool = false
     @State private var isResolving: Bool = false
     // Guards the preset auto-start so it fires exactly once.
@@ -186,10 +191,10 @@ struct FillInBlankView: View {
     private func feedback(for verdict: AnswerScorer.Verdict, correct: String) -> some View {
         VStack(spacing: 12) {
             Label(
-                didReveal ? correct : (verdict.isCorrect ? "Correct" : "Incorrect — \(correct)"),
-                systemImage: didReveal ? "eye" : (verdict.isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
+                didReveal ? correct : verdict.isCorrect ? "Correct" : wasSynonym ? "Same meaning — this card is \(correct)" : "Incorrect — \(correct)",
+                systemImage: didReveal ? "eye" : (verdict.isCorrect || wasSynonym ? "checkmark.circle.fill" : "xmark.circle.fill")
             )
-            .foregroundStyle(didReveal ? Color.secondary : (verdict.isCorrect ? .green : .red))
+            .foregroundStyle(didReveal ? Color.secondary : (verdict.isCorrect || wasSynonym ? .green : .red))
             .font(.headline)
             .frame(maxWidth: .infinity)
             .multilineTextAlignment(.center)
@@ -213,12 +218,23 @@ struct FillInBlankView: View {
             wordsStore.recordCorrect(
                 for: question.id, direction: question.direction, hasKanjiForm: question.hasKanjiForm
             )
+        } else if isSynonym(typedAnswer, for: question) {
+            // Right meaning, different word: counted for the session, but not as recall of this word,
+            // so its review history is left alone.
+            wasSynonym = true
+            sessionCorrect += 1
         } else {
             sessionWrong += 1
             wordsStore.recordAgain(
                 for: question.id, direction: question.direction, hasKanjiForm: question.hasKanjiForm
             )
         }
+    }
+
+    // Whether a Japanese answer that missed is a synonym of the word asked for.
+    private func isSynonym(_ answer: String, for question: FillInBlankQuestion) -> Bool {
+        guard ScriptClassifier.containsJapanese(question.correct), let dictionaryStore else { return false }
+        return logged({ try dictionaryStore.isWordNetSynonym(answer, of: question.wordForms) }) ?? false
     }
 
     // Gives up on the current question: shows the answer and scores it as wrong, so a word the user
@@ -238,6 +254,7 @@ struct FillInBlankView: View {
         typedAnswer = ""
         verdict = nil
         didReveal = false
+        wasSynonym = false
         index += 1
         isFocused = true
     }
@@ -374,6 +391,7 @@ struct FillInBlankView: View {
                 // An English answer passes on any of the word's glosses; a Japanese answer on any
                 // of the word's everyday spellings of the asked kind.
                 accepted: item.acceptedAnswers(for: fields.answer),
+                wordForms: item.acceptedAnswers(for: item.hasKanjiForm ? .kanji : .kana),
                 hasKanjiForm: item.hasKanjiForm
             ))
         }
@@ -390,6 +408,7 @@ struct FillInBlankView: View {
         typedAnswer = ""
         verdict = nil
         didReveal = false
+        wasSynonym = false
         sessionCorrect = 0
         sessionWrong = 0
     }

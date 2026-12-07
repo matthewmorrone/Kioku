@@ -20,6 +20,9 @@ struct WordsFilterView: View {
     @Binding var markScope: WordsMarkScope
     // Active JLPT-level scope (N-number 5…1) or nil. Single-value like the other narrowing filters.
     @Binding var jlptLevel: Int?
+    // Active subject tag or nil, and the dictionary's tag for a saved word.
+    @Binding var tag: String?
+    let tagForEntry: (Int64) -> String?
     // True when the screen shows the saved list rather than the lookup history.
     @Binding var showSavedWords: Bool
     @Binding var sortOrder: WordsSortOrder
@@ -43,6 +46,9 @@ struct WordsFilterView: View {
                 Section { reviewStatusRow }
                 Section {
                     jlptLevelRow
+                }
+                if savedTagCounts.isEmpty == false {
+                    Section { tagRow }
                 }
                 if notesWithSavedWords.isEmpty == false {
                     Section { noteRow }
@@ -130,6 +136,19 @@ struct WordsFilterView: View {
             }
         } label: {
             filterRowLabel(title: "JLPT Level", value: jlptLevelLabel)
+        }
+    }
+
+    // The tags found among saved words, most common first. Re-tapping the active one clears it.
+    private var tagRow: some View {
+        Menu {
+            ForEach(savedTagCounts, id: \.tag) { item in
+                Button { tapTag(item.tag) } label: {
+                    Label("\(item.tag)  (\(item.count))", systemImage: tag == item.tag ? "checkmark" : "tag")
+                }
+            }
+        } label: {
+            filterRowLabel(title: "Tag", value: tag ?? "Any")
         }
     }
 
@@ -268,6 +287,12 @@ struct WordsFilterView: View {
         activateSaved()
     }
 
+    // Toggles a tag filter; re-tapping the active tag clears it.
+    private func tapTag(_ choice: String) {
+        tag = tag == choice ? nil : choice
+        activateSaved()
+    }
+
     // Toggles a note filter; re-tapping the active note clears it.
     private func tapNote(_ noteID: UUID) {
         activeFilterNoteIDs = activeFilterNoteIDs.contains(noteID) ? [] : [noteID]
@@ -294,6 +319,14 @@ struct WordsFilterView: View {
     // we'd get from counting only SavedWord entries.
     private func wordCount(for listID: UUID) -> Int {
         WordList.memberCount(for: listID, wordsStore: wordsStore, savedKanjiStore: savedKanjiStore)
+    }
+
+    // How many saved words carry each tag.
+    private var savedTagCounts: [(tag: String, count: Int)] {
+        let tags = wordsStore.words.compactMap { tagForEntry($0.canonicalEntryID) }
+        return Dictionary(grouping: tags, by: { $0 })
+            .map { (tag: $0.key, count: $0.value.count) }
+            .sorted { $0.count == $1.count ? $0.tag < $1.tag : $0.count > $1.count }
     }
 
     // Only notes that have at least one saved word in the store are shown.

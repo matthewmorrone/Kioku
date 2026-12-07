@@ -97,6 +97,8 @@ struct WordsView: View {
     // the other "Show" scopes — selecting a level clears note/list/stat. Levels come from the
     // dictionary's entry_jlpt_level map via dictionaryStore.jlptLevel(for:).
     @State var jlptLevel: Int? = nil
+    // Active subject-tag filter, or nil.
+    @State var tagFilter: String? = nil
     @State var isFilterSheetPresented = false
     // Drives the "Choose Lemma…" disambiguation sheet for saved-word and history rows.
     @State var lemmaPickerContext: WordsLemmaPickerContext?
@@ -164,6 +166,8 @@ struct WordsView: View {
             statScope: $statScope,
             markScope: $markScope,
             jlptLevel: $jlptLevel,
+            tag: $tagFilter,
+            tagForEntry: { dictionaryStore?.tag(for: $0) },
             showSavedWords: Binding(
                 get: { activeTab == .saved },
                 set: { activeTab = $0 ? .saved : .history }

@@ -1837,7 +1837,8 @@ def import_sense_contexts(conn):
     print(f"  Done: {summary}")
 
 
-# Writes wordnet_words and wordnet_links (wordnet_import.py), which name how a related word relates.
+# Writes wordnet_words and wordnet_links (wordnet_import.py), which name how a related word relates,
+# and entry_tags, the subject tag shown on a word.
 def import_wordnet_relations(conn):
     import wordnet_import
     manifest = load_manifest()
@@ -1853,6 +1854,7 @@ def import_wordnet_relations(conn):
                 synset INTEGER NOT NULL, relation TEXT NOT NULL, target INTEGER NOT NULL,
                 PRIMARY KEY (synset, relation, target)
             ) WITHOUT ROWID""")
+        conn.execute("CREATE TABLE entry_tags (entry_id INTEGER PRIMARY KEY, tag TEXT NOT NULL)")
         wordnet_import.import_wordnet(conn, ja_stream, en_stream)
 
 

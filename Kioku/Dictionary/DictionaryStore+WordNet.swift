@@ -22,6 +22,17 @@ extension DictionaryStore {
         }
     }
 
+    // Whether `answer` (kana, kanji or romaji as typed) shares a WordNet meaning with any of `words`:
+    // a synonym typed where one of them was asked for.
+    nonisolated func isWordNetSynonym(_ answer: String, of words: [String]) throws -> Bool {
+        let typed = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        let japanese = ScriptClassifier.containsJapanese(typed) ? typed : RomajiToKana.convert(typed)?.kana
+        guard let japanese, japanese.isEmpty == false else { return false }
+        let synsets = try fetchWordNetSynsets(words: words + [japanese])
+        guard let answered = synsets[japanese] else { return false }
+        return words.contains { synsets[$0]?.isDisjoint(with: answered) == false }
+    }
+
     // The links out of each of `synsets`; meanings with none are absent.
     nonisolated func fetchWordNetLinks(synsets: Set<Int>) throws -> [Int: [WordNetLink]] {
         try withSerializedDatabaseAccess {

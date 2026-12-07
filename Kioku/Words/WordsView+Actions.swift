@@ -9,7 +9,7 @@ extension WordsView {
 
     // True when any filter is active across notes, lists, stat scope, or JLPT level.
     var isFilterActive: Bool {
-        !activeFilterNoteIDs.isEmpty || !activeFilterListIDs.isEmpty || statScope != .none || markScope != .none || jlptLevel != nil
+        !activeFilterNoteIDs.isEmpty || !activeFilterListIDs.isEmpty || statScope != .none || markScope != .none || jlptLevel != nil || tagFilter != nil
     }
 
     // Returns saved kanji filtered by the same note/list scope as visibleWords, sorted
@@ -65,6 +65,10 @@ extension WordsView {
 
         if let jlptLevel {
             filtered = filtered.filter { dictionaryStore?.jlptLevel(for: $0.canonicalEntryID) == jlptLevel }
+        }
+
+        if let tagFilter {
+            filtered = filtered.filter { dictionaryStore?.tag(for: $0.canonicalEntryID) == tagFilter }
         }
 
         if showKanjiInSavedWords == false {

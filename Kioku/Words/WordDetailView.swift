@@ -540,6 +540,11 @@ struct WordDetailView: View {
                        let jlpt = dictionaryStore?.jlptLevel(for: activeEntryID) {
                         metadataChip("JLPT \(DictionaryStore.jlptLabel(for: jlpt))")
                     }
+
+                    // Subject of the word, the same tag the saved list filters by.
+                    if isMultiWordForm == false, let tag = dictionaryStore?.tag(for: activeEntryID) {
+                        metadataChip(tag)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)

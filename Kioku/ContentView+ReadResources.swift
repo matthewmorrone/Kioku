@@ -88,6 +88,9 @@ extension ContentView {
         do { try StartupTimer.measure("populateJLPTLevelMap") {
             try store.populateJLPTLevelMap()
         }} catch { AppLog.error(.dictionary, "populateJLPTLevelMap failed: \(error)") }
+        do { try StartupTimer.measure("populateEntryTagMap") {
+            try store.populateEntryTagMap()
+        }} catch { AppLog.error(.dictionary, "populateEntryTagMap failed: \(error)") }
 
         // Last-resort per-kanji furigana source, so any kanji without a dictionary word/lemma
         // reading still gets *some* ruby (see KanjiReadingFallbackMap). ~13k kanji.
