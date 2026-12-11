@@ -79,6 +79,7 @@ jobs:
             -scheme Kioku \
             -destination "id=$UDID" \
             -parallel-testing-enabled NO \
+            -retry-tests-on-failure \
             -only-testing:KiokuUITests/ListingScreenshotsUITests \
             -derivedDataPath build \
             -resultBundlePath build/Listing.xcresult \
