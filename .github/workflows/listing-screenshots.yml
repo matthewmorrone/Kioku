@@ -1,6 +1,6 @@
 name: Listing screenshots
 
-# Manual only. Captures the App Store listing's screens 2–6 with ListingScreenshotsUITests on an
+# Manual only. Captures the App Store listing's screens 1–6 with ListingScreenshotsUITests on an
 # iPhone 17 Pro Max simulator in dark mode with a 9:41 status bar, and uploads them as the
 # listing-screenshots artifact. Runs on GitHub's machine so nothing opens or plays locally.
 on:

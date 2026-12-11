@@ -1,12 +1,51 @@
 import XCTest
 
-// Captures the App Store listing's screens 2–6 (read, look up, search, handwriting, flashcards) as
-// screenshots attached to the run, named "listing-0N-…". Run only by listing-screenshots.yml, which
-// sets the simulator to dark mode with a 9:41 status bar first. Each step leaves the app where the
-// next one starts, so it is one test rather than five.
+// Captures the App Store listing's screens 1–6 (karaoke, read, look up, search, handwriting,
+// flashcards) as screenshots attached to the run, named "listing-0N-…". Run only by
+// listing-screenshots.yml, which sets the simulator to dark mode with a 9:41 status bar first. Each
+// step leaves the app where the next one starts, so each screen group is one test rather than many.
 final class ListingScreenshotsUITests: KiokuUITestCase {
     let noteTitle = "さくら さくら"
     let noteText = "さくら\u{3000}さくら\nやよいの空は\n見わたす限り\nかすみか雲か\n匂いぞ\u{3000}出ずる\nいざや\u{3000}いざや\n見にゆかん"
+
+    // Moon Pride's lyrics and recording are the test fixtures in KiokuTests, read from the checkout
+    // and handed to the app as a seeded note. The recording is never played: the shot is taken on the
+    // untouched lyric view, so no sound comes out of the Mac.
+    let karaokeTitle = "ムーンプライド"
+
+    // Opens Moon Pride's lyrics so the karaoke screen is captured with its lines timed to the audio.
+    // Opening the lyrics on a note with audio and no timings starts alignment, which can take minutes
+    // on a CI simulator, so the test waits for it to finish before the shot.
+    func testCaptureKaraokeScreen() throws {
+        let fixtures = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("KiokuTests/Fixtures/alignment")
+        let lyrics = try String(contentsOf: fixtures.appendingPathComponent("muunpuraido.note.txt"), encoding: .utf8)
+        let recording = fixtures.appendingPathComponent("muunpuraido.audio.mp3")
+        let app = launchApp(extraEnvironment: [
+            "KIOKU_UITEST_NOTE_TITLE": karaokeTitle,
+            "KIOKU_UITEST_NOTE_TEXT": lyrics,
+            "KIOKU_UITEST_AUDIO": recording.path,
+        ])
+
+        selectTab(app, "Notes")
+        let row = app.staticTexts[karaokeTitle].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 60), "Moon Pride note not listed")
+        row.tap()
+
+        let showLyrics = app.descendants(matching: .any)["Show Lyrics"].firstMatch
+        XCTAssertTrue(showLyrics.waitForExistence(timeout: 60), "lyrics button missing")
+        showLyrics.tap()
+
+        let aligning = app.descendants(matching: .any)["Aligning Lyrics"].firstMatch
+        sleep(2)
+        if wait(for: aligning, toMatch: "exists == false", timeout: 900) == false { record(app, "alignment never finished") }
+        let hideLyrics = app.descendants(matching: .any)["Hide Lyrics"].firstMatch
+        XCTAssertTrue(hideLyrics.waitForExistence(timeout: 60), "lyrics view never opened")
+        sleep(3)
+        shoot(app, "listing-01-karaoke")
+    }
 
     // Walks the five screens in order and attaches each as a full-screen screenshot.
     func testCaptureListingScreens() {

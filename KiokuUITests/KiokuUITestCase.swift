@@ -15,7 +15,8 @@ class KiokuUITestCase: XCTestCase {
     // Launches Kioku with the repo's dictionary (Resources/dictionary.sqlite, fetched by
     // scripts/ensure_dictionary.sh), so a fresh simulator skips the download, and without tours.
     // Attaches the app's startup log when the test ends, pass or fail.
-    func launchApp(installDictionary: Bool = true) -> XCUIApplication {
+    // `extraEnvironment` adds the launch variables a test needs on top of that (a seeded note, say).
+    func launchApp(installDictionary: Bool = true, extraEnvironment: [String: String] = [:]) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         let dictionary = URL(fileURLWithPath: #filePath)
@@ -25,6 +26,7 @@ class KiokuUITestCase: XCTestCase {
         // A device has no access to the Mac's file, so it launches without the variable and keeps the
         // dictionary the app already has.
         if installDictionary { app.launchEnvironment["KIOKU_UITEST_DICTIONARY"] = dictionary.path }
+        for (key, value) in extraEnvironment { app.launchEnvironment[key] = value }
         app.launch()
         addTeardownBlock { Self.attachAppStartupLog() }
         // A cold first launch loads the dictionary before the UI settles, and on CI a blank system
