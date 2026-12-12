@@ -117,46 +117,19 @@ subtitle carries the three terms people search for that the name doesn't.
 
 ### Description
 
-> Kioku turns Japanese audio and text into something you can read along with.
+> Match text and audio like never before to read along in real time, or floor everyone with your karaoke skills.
 >
-> FOLLOW ALONG
-> • Add a song or recording to a note and Kioku times every line and word to
->   the audio, on your phone, with no account and no upload
-> • Karaoke-style lyrics view: the current word lights up as it's sung or spoken
-> • Tap any word mid-song to look it up; tap a line to jump to it
-> • Switch between the full mix, the isolated voice, or the instrumental
-> • Fine-tune any word's timing by hand
+> Add a song or recording to a note and Kioku lines the lyrics up with the audio on your iPhone. The current word lights up as it plays. Tap any word to look it up, or tap a line to jump to it.
 >
-> READ
-> • Paste or import text and get instant furigana, chosen for the sentence: 方 reads かた or ほう,
->   時 じ or とき, depending on what's around it
-> • Words split where words really end: on web text, 96.5% of Kioku's word splits fall on a real
->   word boundary, against about 90% for the open-source analyzers many apps use
-> • Tap any word for its dictionary entry, conjugation breakdown, and pitch accent
-> • Smart segmentation understands conjugated forms — tap できない, see できる
-> • Adjustable typography: text size, line spacing, furigana size and gap
+> Paste or import Japanese text for furigana, with readings and meanings matched to each sentence. Tap a word for its meaning, readings, conjugation and pitch accent.
 >
-> LOOK UP
-> • Complete offline Japanese–English dictionary
-> • Search by kanji, kana, romaji, English, or wildcards
-> • Handwriting input for kanji you can't type
-> • Radical search and kanji details with stroke order
+> Offline Japanese–English dictionary. Search by kanji, kana, romaji or English, draw kanji you can't type, and browse radicals and stroke order.
 >
-> STUDY
-> • Save words while you read and organize them into lists
-> • Flashcards and multiple-choice review with progress tracking
-> • Word of the Day notifications
+> Save words while you read and put them in lists. Review them with flashcards or multiple choice.
 >
-> PRIVATE BY DESIGN
-> • No accounts, no analytics, no tracking
-> • Furigana and word splitting run fully offline, with no AI language model
-> • Alignment, transcription, and the dictionary all run on your phone
-> • Optional AI features use Apple Intelligence or your own API key
+> Kioku has no accounts and collects no analytics. Furigana, word splitting, alignment and transcription run on your phone. Song breakdowns can use your own OpenAI API key, and Apple Intelligence can supply meanings for words the dictionary lacks. AI can be wrong, so check its results.
 >
-> How we measured accuracy: github.com/matthewmorrone/Kioku/blob/main/docs/ACCURACY.md
->
-> Dictionary data from JMdict (EDRDG), used under Creative Commons
-> Attribution-ShareAlike. Full attributions in Settings → About.
+> Dictionary data from JMdict (EDRDG), used under Creative Commons Attribution-ShareAlike. Full attributions are in Settings → About.
 
 ### Accuracy claims
 
