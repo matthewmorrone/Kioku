@@ -203,15 +203,17 @@ Store Connect will not ask.
 
 > Kioku is a Japanese reading and study app. Reading with furigana, tap-to-look-up in an offline dictionary, saving words, and flashcard review need no account and no sign-in.
 >
+> Availability: the app is no longer offered in China mainland.
+>
 > Network use: the dictionary downloads once on first launch. The first time a note's audio is aligned, the on-device alignment and voice-separation models download once. After that, everything except the optional features below works offline.
 >
 > To try alignment: the app starts with two sample notes that have audio. Open one and tap the music-note button above the text; the lyrics view opens and timing starts on the device.
 >
-> Optional features, off until configured:
+> Optional features:
 >
-> 1. AI FEATURES (song breakdowns; meanings for words the dictionary lacks): song breakdowns run on OpenAI or Anthropic with an API key the user supplies; missing-word meanings use Apple Intelligence on the device when no key is set. The app sends only the text the user asks about. Furigana and word splitting use no language model.
+> 1. AI FEATURES: song breakdowns, line explanations and AI-written song quiz questions use OpenAI with an API key the user supplies, and are off without one. Meanings for words the dictionary lacks use that key if set, otherwise Apple Intelligence on the device. Multiple-choice answer options can also use Apple Intelligence on the device. The app sends only the text needed for the request. Furigana and word splitting use no language model.
 >
-> 2. SUBTITLE SEARCH (needs the user's own jimaku.cc API key): searches a community subtitle index so users can study song lyrics and dialogue alongside audio they already have. The app does not bundle, host, or distribute any copyrighted media.
+> 2. SUBTITLE SEARCH (needs the user's own jimaku.cc API key): searches a community subtitle index so users can study song lyrics and dialogue alongside audio they already have. Users provide the audio they want to study; subtitle search helps them find matching text.
 >
 > No demo account is needed.
 
