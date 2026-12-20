@@ -1919,6 +1919,40 @@ def import_phrase_readings(conn):
     print(f"  Done: {len(rows)} phrase readings from {len(phrases)} expressions")
 
 
+# The ruby a token's kanji runs take in a sentence: (offset in the surface, run length, reading) for
+# each run, from the headword's reading (`lemma_reading`, hiragana). The reading is cut at the
+# headword's own okurigana (見積り: みつもり -> 見積 = みつも), so a conjugated surface (見積もり, 戻って) takes the
+# same run reading as its dictionary form. Nothing when the headword has anything but kanji and kana
+# (ヶ月, 3発), when the reading does not fit the headword, or when the surface does not begin with the
+# headword's kanji (来る -> 来て changes its stem, 為る -> し loses it). An honorific お/ご before the
+# surface (お贈り for 贈る) shifts the runs by one.
+SENTENCE_KANJI_RUN = re.compile(r"[㐀-䶿一-鿿豈-﫿々]+")
+SENTENCE_KANA_OR_KANJI = re.compile(r"^[㐀-䶿一-鿿豈-﫿々ぁ-ゖァ-ヺー]+$")
+
+
+def token_ruby(head, surface, lemma_reading):
+    runs = list(SENTENCE_KANJI_RUN.finditer(head))
+    if not runs or SENTENCE_KANA_OR_KANJI.match(head) is None or head.endswith("来る"):
+        return []
+    to_hiragana = lambda text: "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in text)
+    pattern, cursor = "^", 0
+    for run in runs:
+        pattern += re.escape(to_hiragana(head[cursor:run.start()])) + "(.+?)"
+        cursor = run.end()
+    pattern += re.escape(to_hiragana(head[cursor:])) + "$"
+    fit = re.match(pattern, lemma_reading)
+    if fit is None:
+        return []
+    kanji_part = head[:runs[-1].end()]
+    if surface.startswith(kanji_part):
+        base = 0
+    elif len(surface) > 1 and surface[0] in "おご" and surface[1:].startswith(kanji_part):
+        base = 1
+    else:
+        return []
+    return [(base + run.start(), run.end() - run.start(), fit.group(i + 1)) for i, run in enumerate(runs)]
+
+
 # Writes sentence_tokens (entry_id, ja_id, surface): which dictionary entries each Tatoeba sentence uses
 # and how it is written there (突きつけられた for 突きつける), which the example list highlights,
 # so a word's examples are the sentences that contain the word, not every sentence that merely
@@ -1929,6 +1963,12 @@ def import_phrase_readings(conn):
 # to those with its reading when that leaves any. A headword shared by several entries keeps all of
 # them. A surface led by an honorific お/ご/御 that the entry's own forms don't begin with is stored
 # without it. Needs entries, kanji, kana_forms and sentence_pairs.
+# Also writes sentence_ruby (ja_id, loc, len, reading): the ruby of each token's kanji runs, as UTF-16
+# locations in the sentence, so an example sentence shows the readings the index gives it instead of the
+# segmenter's guess. A token takes its reading from the index when it carries one, else from its
+# entries when they all agree on a single kana form; any other token gets no row and is read by the
+# resolver as usual. A token is placed by searching for its surface after the previous token (the index
+# drops punctuation), and left out when it is not found near there.
 def import_sentence_tokens(conn):
     entry = load_manifest()["tatoeba-jpn-indices"]
     archive = fetch_archive(entry)
@@ -1951,6 +1991,8 @@ def import_sentence_tokens(conn):
     sentence_ids = {ja_id for (ja_id,) in conn.execute("SELECT DISTINCT ja_id FROM sentence_pairs")}
 
     rows = set()
+    ruby_rows = set()
+    sentence_text = dict(conn.execute("SELECT ja_id, japanese FROM sentence_pairs"))
     unresolved = 0
     with open_source_member(entry["fetch"], archive) as raw:
         for line in io.TextIOWrapper(raw, encoding="utf-8-sig"):
@@ -1958,6 +2000,8 @@ def import_sentence_tokens(conn):
             if len(fields) < 3 or fields[0].isdigit() is False or int(fields[0]) not in sentence_ids:
                 continue
             ja_id = int(fields[0])
+            text = sentence_text.get(ja_id, "")
+            text_cursor = 0
             for token in fields[2].split():
                 match = token_pattern.match(token)
                 if match is None:
@@ -1974,6 +2018,20 @@ def import_sentence_tokens(conn):
                         candidates = {c for c in candidates if wanted in kana_of.get(c, ())} or candidates
                 if candidates:
                     surface = match.group("surf") or match.group("head")
+                    # Where the token sits in the sentence, to place its ruby.
+                    found = text.find(surface, text_cursor)
+                    if found != -1 and found - text_cursor <= 12:
+                        text_cursor = found + len(surface)
+                        if reading and reading.startswith("#") is False:
+                            lemma_reading = hiragana(reading)
+                        else:
+                            readings = set().union(*(kana_of.get(c, set()) for c in candidates))
+                            lemma_reading = next(iter(readings)) if len(readings) == 1 else None
+                        if lemma_reading:
+                            for offset, length, run_reading in token_ruby(match.group("head"), surface, lemma_reading):
+                                start = len(text[:found + offset].encode("utf-16-le")) // 2
+                                size = len(text[found + offset:found + offset + length].encode("utf-16-le")) // 2
+                                ruby_rows.add((ja_id, start, size, run_reading))
                     # Tatoeba writes the honorific prefix into the token (贈る{お贈り}); an entry none of whose
                     # forms begins with it (贈る) owns only what follows, so the example highlights that.
                     rows.update((entry_id, ja_id, surface[1:] if len(surface) > 1 and surface[0] in "おご御"
@@ -1987,7 +2045,17 @@ def import_sentence_tokens(conn):
             PRIMARY KEY (entry_id, ja_id, surface)
         ) WITHOUT ROWID""")
     conn.executemany("INSERT INTO sentence_tokens VALUES (?, ?, ?)", sorted(rows))
-    print(f"  Done: {len(rows)} entry-sentence links; {unresolved} tokens matched no entry")
+    conn.execute("""
+        CREATE TABLE sentence_ruby (
+            ja_id INTEGER NOT NULL, loc INTEGER NOT NULL, len INTEGER NOT NULL, reading TEXT NOT NULL,
+            PRIMARY KEY (ja_id, loc)
+        ) WITHOUT ROWID""")
+    # A location two tokens both claim keeps one row (the first by reading), so the primary key holds.
+    first_by_location = {}
+    for row in sorted(ruby_rows):
+        first_by_location.setdefault((row[0], row[1]), row)
+    conn.executemany("INSERT INTO sentence_ruby VALUES (?, ?, ?, ?)", sorted(first_by_location.values()))
+    print(f"  Done: {len(rows)} entry-sentence links; {unresolved} tokens matched no entry; {len(first_by_location)} ruby runs")
 
 
 def import_sentence_pairs(conn):

@@ -24,6 +24,9 @@ struct ExampleSentenceView: View {
     // True when `highlightSurfaces` leads with the exact token the dictionary's index marks as the word. That
     // token is already the right word in the right reading, so the reading and longer-word checks are skipped.
     var isHighlightVerified = false
+    // The readings the dictionary's token index gives this sentence's kanji runs. They replace the
+    // resolver's wherever they overlap (IndexedRubyApplier); empty leaves the resolver's alone.
+    var indexedRuby: [IndexedRuby] = []
     let segmenter: (any TextSegmenting)?
     let surfaceReadingData: SurfaceReadingDataMap
     let kanjiReadingFallback: KanjiReadingFallbackMap
@@ -277,8 +280,14 @@ struct ExampleSentenceView: View {
             edges: edges,
             surfaceReadingData: surfaceReadingData
         )
-        let split = splitRubyAtHighlight(byLocation: resolved.byLocation, lengthByLocation: resolved.lengthByLocation)
-        let ranges = edges.map { $0.start..<$0.end }
+        let indexed = IndexedRubyApplier.apply(
+            indexedRuby,
+            byLocation: resolved.byLocation,
+            lengthByLocation: resolved.lengthByLocation,
+            segments: edges.map { NSRange($0.start..<$0.end, in: japanese) }
+        )
+        let split = splitRubyAtHighlight(byLocation: indexed.byLocation, lengthByLocation: indexed.lengthByLocation)
+        let ranges = indexed.segments.compactMap { Range($0, in: japanese) }
         let accent = accentRangeIncludingNumber(in: ranges)
         let built = LineFuriganaCache(
             sourceText: japanese,

@@ -195,6 +195,7 @@ extension WordDetailView {
                             highlightSurfaces: (pair.highlight.map { [$0] } ?? []) + exampleHighlightSurfaces(for: entry),
                             acceptedReadings: exampleAcceptedReadings(for: entry),
                             isHighlightVerified: pair.highlight != nil,
+                            indexedRuby: pair.ruby,
                             segmenter: segmenter,
                             surfaceReadingData: surfaceReadingData,
                             kanjiReadingFallback: kanjiReadingFallback,

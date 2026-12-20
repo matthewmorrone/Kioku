@@ -13,7 +13,7 @@ extension DictionaryStore {
         try withSerializedDatabaseAccess {
             guard tableExists("sentence_tokens") else { return [] }
             let sql = """
-            SELECT sp.japanese, sp.english, st.surface
+            SELECT sp.ja_id, sp.japanese, sp.english, st.surface
             FROM sentence_tokens st
             JOIN sentence_pairs sp ON sp.ja_id = st.ja_id
             WHERE st.entry_id = ?1
@@ -24,20 +24,40 @@ extension DictionaryStore {
             defer { sqlite3_finalize(statement) }
             try prepare(sql: sql, statement: &statement)
             try bindInt64(entryID, index: 1, statement: statement)
+            let hasRuby = tableExists("sentence_ruby")
             let rows = try stepRows(statement: statement) { stmt -> SentencePair? in
                 guard
-                    let japanesePointer = sqlite3_column_text(stmt, 0),
-                    let englishPointer = sqlite3_column_text(stmt, 1),
-                    let surfacePointer = sqlite3_column_text(stmt, 2)
+                    let japanesePointer = sqlite3_column_text(stmt, 1),
+                    let englishPointer = sqlite3_column_text(stmt, 2),
+                    let surfacePointer = sqlite3_column_text(stmt, 3)
                 else { return nil }
                 return SentencePair(
                     japanese: String(cString: japanesePointer),
                     english: String(cString: englishPointer),
-                    highlight: String(cString: surfacePointer)
+                    highlight: String(cString: surfacePointer),
+                    ruby: hasRuby ? try indexedRuby(jaID: sqlite3_column_int64(stmt, 0)) : []
                 )
             }
             // A sentence with several translations comes back once per translation.
             return Array(SentencePairDedup.dedupe(rows).prefix(20))
+        }
+    }
+
+    // The readings the token index gives one sentence's kanji runs (the sentence_ruby rows), in
+    // sentence order. Lets the example sentence show the index's readings instead of resolving them
+    // again. Called inside the serialized database access of the caller; empty when the sentence has none.
+    nonisolated private func indexedRuby(jaID: Int64) throws -> [IndexedRuby] {
+        var statement: OpaquePointer?
+        defer { sqlite3_finalize(statement) }
+        try prepare(sql: "SELECT loc, len, reading FROM sentence_ruby WHERE ja_id = ?1 ORDER BY loc", statement: &statement)
+        try bindInt64(jaID, index: 1, statement: statement)
+        return try stepRows(statement: statement) { stmt -> IndexedRuby? in
+            guard let readingPointer = sqlite3_column_text(stmt, 2) else { return nil }
+            return IndexedRuby(
+                location: Int(sqlite3_column_int(stmt, 0)),
+                length: Int(sqlite3_column_int(stmt, 1)),
+                reading: String(cString: readingPointer)
+            )
         }
     }
 }
