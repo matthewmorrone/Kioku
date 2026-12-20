@@ -19,11 +19,11 @@ final class WordNetClassifierTests: XCTestCase {
     // Each kind of connection gets its own name, read as what the neighbour is to the word.
     func testRelations() {
         XCTAssertEqual(relation(1, 1), .synonym)
-        XCTAssertEqual(relation(3, 1), .narrower)
-        XCTAssertEqual(relation(1, 3), .broader)
+        XCTAssertEqual(relation(3, 1), .hyponym)
+        XCTAssertEqual(relation(1, 3), .hypernym)
         XCTAssertEqual(relation(1, 2), .sibling)
-        XCTAssertEqual(relation(1, 4), .broader)
-        XCTAssertEqual(relation(4, 1), .narrower)
+        XCTAssertEqual(relation(1, 4), .hypernym)
+        XCTAssertEqual(relation(4, 1), .hyponym)
         XCTAssertEqual(relation(5, 6), .opposite)
         XCTAssertNil(relation(1, 5))
     }
