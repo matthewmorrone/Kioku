@@ -16,6 +16,7 @@ extension LyricsView {
     // Batch-translates all cues that haven't been cached yet so translations are available during playback.
     // Uses the note text (via displayText) rather than cue text so translations match what's shown.
     func translateAllCues(session: TranslationSession) async {
+        AppLog.info(.audioPlayback, "lyric translation job started with \(cues.count) cue(s)")
         do {
             try await session.prepareTranslation()
         } catch {

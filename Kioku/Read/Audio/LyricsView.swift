@@ -394,6 +394,11 @@ struct LyricsView: View {
         .onAppear {
             if let attachmentID { translationCache.load(for: attachmentID) }
         }
+        // A re-import or re-alignment gives the note a new attachment; the cache persists under the
+        // attachment it was loaded for, so it follows the change.
+        .onChange(of: attachmentID) { _, newID in
+            if let newID { translationCache.load(for: newID) }
+        }
         .onDisappear {
             if singSession.isActive, let previous = singSession.restoreAudioSource { onSetAudioSource(previous) }
             singSession.stop()
@@ -598,6 +603,13 @@ struct LyricsView: View {
             #if !targetEnvironment(simulator)
             translationTrigger = translationConfig
             #endif
+        }
+        // The cues arrive after this view does on a note that is aligned for the first time, and
+        // .translationTask only runs once per configuration, so the first run would have found
+        // nothing to translate. Invalidating the configuration runs the job again on the new cues.
+        .onChange(of: cues.map(\.text)) { _, texts in
+            guard texts.isEmpty == false else { return }
+            translationTrigger?.invalidate()
         }
     }
 
