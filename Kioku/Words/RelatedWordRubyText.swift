@@ -51,8 +51,13 @@ struct RelatedWordRubyText: View {
                 )
                 .allowsHitTesting(false)
             } else {
+                // The renderer pads its text 4 pt left and 8 pt below, and the row pulls that back; the
+                // plain headword (kana-only words have no ruby) takes the same padding so the pull-back
+                // lines it up with the lines under it instead of shifting it left onto the gloss.
                 Text(surface)
                     .font(.system(size: textSize, weight: .medium))
+                    .padding(.leading, 4)
+                    .padding(.bottom, 8)
             }
         }
         .onAppear(perform: resolveIfNeeded)
