@@ -258,3 +258,12 @@ the next. Check the code first in case part of one already exists.
   alternatives the reading switcher already offers.
 - **Furigana on screenshots** — share an image to Kioku and get it back with furigana drawn over its kanji,
   as an image to save or send (OCR via Notes/OCRTextRecognizer, readings via the normal pipeline).
+
+## Maybe
+
+Ideas not agreed yet. Ask before building one.
+
+- **Rating prompt** — Apple's built-in review request (StoreKit `requestReview`), shown once someone has come back
+  a few times and saved some words, never on first launch. Nothing in the app asks for a rating today (2026-12-19).
+- **Send feedback link** — a row in Settings that lets people write to the developer. App Store analytics show
+  installs and sessions but not why people stop, and the app has no contact link today (2026-12-19).
