@@ -34,24 +34,25 @@ extension WordDetailView {
         }.value
     }
 
-    // The Homophones section: a row per word, capped at five with a "Show # more…" button, each row
-    // opening that word's page like a Related Words row.
+    // The Homophones section: a compact row per word, capped at three with a "Show # more…" button,
+    // each row opening that word's page like a Related Words row. It sits under Pitch Accent
+    // (wordDetailMetadataSections), so it is a quiet aside rather than one of the main sections.
     @ViewBuilder
     var homophonesSection: some View {
         if homophoneEntries.isEmpty == false {
-            let shown = homophonesExpanded ? homophoneEntries : Array(homophoneEntries.prefix(5))
+            let shown = homophonesExpanded ? homophoneEntries : Array(homophoneEntries.prefix(Self.homophoneCollapsedCount))
             Section("Homophones") {
                 ForEach(shown, id: \.entryId) { entry in
                     Button {
                         historyStore.record(canonicalEntryID: entry.entryId, surface: entry.primarySearchSurface)
                         presentedRelatedSavedWord = ephemeralSavedWord(for: entry)
                     } label: {
-                        relatedWordRow(entry)
+                        homophoneRow(entry)
                     }
                     .buttonStyle(.plain)
                 }
-                if homophoneEntries.count > 5 {
-                    Button(homophonesExpanded ? "Show fewer" : "Show \(homophoneEntries.count - 5) more…") {
+                if homophoneEntries.count > Self.homophoneCollapsedCount {
+                    Button(homophonesExpanded ? "Show fewer" : "Show \(homophoneEntries.count - Self.homophoneCollapsedCount) more…") {
                         homophonesExpanded.toggle()
                     }
                     .font(.caption)
@@ -59,5 +60,28 @@ extension WordDetailView {
                 }
             }
         }
+    }
+
+    // How many homophones show before "Show # more…", matching the other collapsed sections.
+    static let homophoneCollapsedCount = 3
+
+    // One homophone as a single small line: the spelling and its first meaning. No furigana, since every
+    // row shares the reading the page already shows; this is why it is lighter than a Related Words row.
+    func homophoneRow(_ entry: DictionaryEntry) -> some View {
+        let surface = entry.firstEverydayKanji?.text ?? entry.kanjiForms.first?.text ?? entry.kanaForms.first?.text ?? ""
+        let gloss = (entry.senses.first?.glosses ?? []).prefix(2).joined(separator: ", ")
+        return HStack(spacing: 8) {
+            Text(surface)
+                .font(.subheadline.weight(.medium))
+            Text(gloss)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+        }
+        .contentShape(Rectangle())
     }
 }

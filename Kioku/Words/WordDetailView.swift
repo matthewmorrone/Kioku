@@ -572,7 +572,6 @@ struct WordDetailView: View {
                 } else {
                     sameSpellingSection
                     wordDetailDefinitionSections
-                    homophonesSection
                     wordDetailMetadataSections
                 }
             }
