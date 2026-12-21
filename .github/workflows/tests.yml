@@ -10,6 +10,11 @@ on:
         description: "Space-separated test identifiers to run instead of the whole suite, e.g. KiokuTests/LexiconTests/testOtherFormsOfSuruStayInItsClass"
         required: false
         default: ""
+      include-ui-tests:
+        description: "Also run KiokuUITests (simulator-driven; about 20 of the 30 minutes of a full run, and the listing-screenshot test there is for the App Store listing, not a check)"
+        type: boolean
+        required: false
+        default: false
 
 # A newer push to the same PR makes the older run pointless, so cancel the superseded one.
 concurrency:
@@ -111,8 +116,13 @@ jobs:
       - name: Build & test
         env:
           ONLY_TESTING: ${{ inputs.only-testing }}
+          INCLUDE_UI_TESTS: ${{ inputs.include-ui-tests }}
         run: |
           set -o pipefail
+          # The UI tests drive a simulator and took 20 of a full run's 30 minutes (a 30-minute run is
+          # cut off as a hang), so they are opt-in; the unit suite is what a normal run checks.
+          ui_args=()
+          if [[ "$INCLUDE_UI_TESTS" != "true" ]]; then ui_args+=("-skip-testing:KiokuUITests"); fi
           # An only-testing input narrows the run to those identifiers; empty runs everything.
           only_args=()
           for test_id in $ONLY_TESTING; do only_args+=("-only-testing:$test_id"); done
@@ -122,6 +132,7 @@ jobs:
             -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
             -parallel-testing-enabled NO \
             -skip-testing:KiokuTests/AlignmentQualityTests \
+            ${ui_args[@]+"${ui_args[@]}"} \
             ${only_args[@]+"${only_args[@]}"} \
             -enableCodeCoverage YES \
             -derivedDataPath build \
