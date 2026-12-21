@@ -120,6 +120,10 @@ struct NotesView: View {
                     ))
                 }
             }
+            // The screen has no title, so the inset-grouped list's default top margin and
+            // first-section header height only leave an empty band under the toolbar.
+            .contentMargins(.top, 8, for: .scrollContent)
+            .environment(\.defaultMinListHeaderHeight, 0)
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: editMode) { _, newValue in
                 if newValue == .inactive {
