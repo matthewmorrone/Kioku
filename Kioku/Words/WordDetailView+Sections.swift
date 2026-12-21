@@ -544,6 +544,9 @@ extension WordDetailView {
             }
         }
 
+        // Homophones sit right under Pitch Accent: both are about how the word sounds.
+        homophonesSection
+
         // Names — JMnedict's readings of the surface as a proper name, usual reading first. Collapsed
         // until opened, below the word's own sections: a common word's name readings are a long aside.
         if names.isEmpty == false {

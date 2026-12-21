@@ -73,7 +73,7 @@ extension Lexicon {
                     var all = neighbors.compactMap { synsets[$0.word] }.reduce(into: wordSynsets) { $0.formUnion($1) }
                     var links = try store.fetchWordNetLinks(synsets: all)
                     // The broader meanings' own links, for the two-step cases.
-                    all = WordNetClassifier.broader(of: all, links: links).subtracting(all)
+                    all = WordNetClassifier.hypernyms(of: all, links: links).subtracting(all)
                     links.merge(try store.fetchWordNetLinks(synsets: all)) { first, _ in first }
                     for (index, neighbor) in neighbors.enumerated() {
                         wordNet[index] = WordNetClassifier.relation(word: wordSynsets, neighbor: synsets[neighbor.word] ?? [], links: links)

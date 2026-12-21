@@ -128,6 +128,10 @@ struct WordDetailView: View {
     // Not private: read by wordDetailMetadataSections.
     @State var names: [DictionaryName] = []
     @State var relatedEntries: [DictionaryEntry] = []
+    // Words read the same as the one shown but spelled differently, for the Homophones section
+    // (WordDetailView+Homophones). Empty until loadHomophones lands.
+    @State var homophoneEntries: [DictionaryEntry] = []
+    @State var homophonesExpanded = false
     @State var loanwordSources: [LoanwordSource] = []
     @State var senseReferences: [SenseReference] = []
     // How this headword breaks into the pieces it is built from (大人 + に + なる), harvested at
@@ -650,6 +654,10 @@ struct WordDetailView: View {
         }
         .task(id: "\(activeEntryID)|\(savedDisplayData?.entry.entryId ?? 0)|\(currentSavedWord.sourceNoteIDs.count)") {
             await loadSourceOccurrences()
+        }
+        // Reloads when the reading shown changes (the header arrows) or the entries finish loading.
+        .task(id: "\(activeEntryID)|\(homophoneReading ?? "")") {
+            await loadHomophones()
         }
     }
 }
