@@ -269,8 +269,8 @@ final class WordsStoreTests: XCTestCase {
         XCTAssertTrue(store.words[0].sourceNoteIDs.isEmpty)
     }
 
-    // First toggle with note context attaches the note. The encountered surface is the
-    // user's clicked form, which may differ from the stored (lemma) surface.
+    // First toggle with note context attaches the note. The card records both the stored (lemma)
+    // surface and the user's clicked form, since the note's line preview and jump-to-word search by both.
     func testToggleNewCardWithNoteIDStoresLemmaAndAttachesNote() {
         let noteID = UUID()
         let store = makeStore()
@@ -283,7 +283,7 @@ final class WordsStoreTests: XCTestCase {
 
         XCTAssertEqual(store.words.count, 1)
         XCTAssertEqual(store.words[0].surface, "食べる")
-        XCTAssertEqual(store.words[0].encounteredSurfaces, Set(["食べた"]))
+        XCTAssertEqual(store.words[0].encounteredSurfaces, Set(["食べる", "食べた"]))
         XCTAssertEqual(store.words[0].sourceNoteIDs, [noteID])
     }
 

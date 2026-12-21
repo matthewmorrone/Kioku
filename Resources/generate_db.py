@@ -510,7 +510,6 @@ def create_schema(conn):
 
         CREATE INDEX idx_kanji_text ON kanji(text);
         CREATE INDEX idx_kana_text ON kana_forms(text);
-        CREATE INDEX idx_entries_ent_seq ON entries(ent_seq);
         CREATE INDEX idx_kanji_entry_id ON kanji(entry_id);
         CREATE INDEX idx_kana_entry_id ON kana_forms(entry_id);
         CREATE INDEX idx_senses_entry_id ON senses(entry_id);
@@ -587,7 +586,6 @@ def create_schema(conn):
         );
 
         CREATE INDEX idx_pitch_accent_word ON pitch_accent(word);
-        CREATE INDEX idx_pitch_accent_kana ON pitch_accent(kana);
 
         -- Japanese-English sentence pairs from Tatoeba.
         -- ja_id/en_id are Tatoeba sentence IDs. One ja_id may map to multiple en_id translations.
@@ -598,8 +596,6 @@ def create_schema(conn):
             english TEXT NOT NULL,
             PRIMARY KEY (ja_id, en_id)
         );
-
-        CREATE INDEX idx_sentence_pairs_ja_id ON sentence_pairs(ja_id);
 
         -- FTS5 virtual table for fast substring search on Japanese sentence text.
         -- Enables efficient LIKE-equivalent queries without full table scans.
@@ -665,7 +661,6 @@ def create_schema(conn):
             path_d TEXT NOT NULL,
             PRIMARY KEY (kanji, stroke_order)
         );
-        CREATE INDEX idx_kanji_strokes_kanji ON kanji_strokes(kanji);
 
         -- Where each kanji came from, in Wiktionary's own words (its "Glyph origin" section as plain
         -- text; see convert_strict). Only kanji whose section converted without dropping content
@@ -1808,6 +1803,41 @@ def import_usage_tables(conn):
 
 # What import_usage_tables read and import_sense_contexts needs again, once sentence_tokens exists.
 USAGE_MODEL_INPUTS = {}
+
+
+# Sentences kept per entry in sentence_tokens. The app reads an entry's shortest 40 sentences
+# (fetchIndexedSentencePairs: ORDER BY LENGTH(japanese) LIMIT 40, then at most 20 shown), so links past
+# the shortest 40 sentences are never read. Equal lengths break by ja_id, the order the reader meets them in.
+SENTENCE_TOKENS_PER_ENTRY = 40
+
+
+# Shrinks sentence_tokens to SENTENCE_TOKENS_PER_ENTRY sentences per entry once everything that learns
+# from the full table (import_sense_contexts) has run. Function words (の, は, する) hold tens of
+# thousands of links each, so the full table is 3.2M rows (~60 MB) of which the app can reach ~260k.
+def cap_sentence_tokens(conn):
+    before = conn.execute("SELECT COUNT(*) FROM sentence_tokens").fetchone()[0]
+    conn.execute("""
+        CREATE TABLE sentence_tokens_capped (
+            entry_id INTEGER NOT NULL, ja_id INTEGER NOT NULL, surface TEXT NOT NULL,
+            PRIMARY KEY (entry_id, ja_id, surface)
+        ) WITHOUT ROWID""")
+    conn.execute(f"""
+        INSERT INTO sentence_tokens_capped
+        WITH lengths AS (SELECT ja_id, MIN(LENGTH(japanese)) AS len FROM sentence_pairs GROUP BY ja_id),
+        ranked AS (
+            SELECT entry_id, ja_id,
+                   DENSE_RANK() OVER (PARTITION BY entry_id ORDER BY lengths.len, ja_id) AS position
+            FROM (SELECT DISTINCT entry_id, ja_id FROM sentence_tokens) JOIN lengths USING (ja_id)
+        )
+        SELECT st.entry_id, st.ja_id, st.surface
+        FROM sentence_tokens st
+        JOIN ranked r ON r.entry_id = st.entry_id AND r.ja_id = st.ja_id
+        WHERE r.position <= {SENTENCE_TOKENS_PER_ENTRY}
+        ORDER BY st.entry_id, st.ja_id, st.surface""")
+    conn.execute("DROP TABLE sentence_tokens")
+    conn.execute("ALTER TABLE sentence_tokens_capped RENAME TO sentence_tokens")
+    after = conn.execute("SELECT COUNT(*) FROM sentence_tokens").fetchone()[0]
+    print(f"  Done: {after} entry-sentence links kept of {before}")
 
 
 # Writes sense_contexts: for words whose sense the surrounding words reliably give away, the model that
@@ -3006,11 +3036,16 @@ def build_database():
     with phase("Learning which sense a sentence uses..."):
         import_sense_contexts(conn)
 
+    with phase("Keeping each entry's shortest example sentences..."):
+        cap_sentence_tokens(conn)
+
     with phase("Recording build provenance..."):
         record_build_provenance(conn)
 
     with phase("Finalizing (commit, ANALYZE, optimize)..."):
         conn.commit()
+        # The cap and the rebuilt tables leave free pages behind; VACUUM gives them back to the file.
+        conn.execute("VACUUM")
         conn.execute("ANALYZE")
         conn.execute("PRAGMA optimize")
         conn.close()
@@ -3225,8 +3260,6 @@ def materialize_word_frequency(conn):
             FROM kana_forms kf;
 
         CREATE INDEX idx_wf_entry_id ON word_frequency(entry_id);
-        CREATE INDEX idx_wf_kana_id ON word_frequency(kana_id);
-        CREATE INDEX idx_wf_kanji_id ON word_frequency(kanji_id);
         """
     )
     wf_count = conn.execute("SELECT COUNT(*) FROM word_frequency").fetchone()[0]
