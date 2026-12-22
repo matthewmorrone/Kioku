@@ -559,7 +559,8 @@ extension ReadView {
                             text: document.text,
                             segmentRanges: document.segmentRanges,
                             furiganaBySegmentLocation: document.furiganaBySegmentLocation,
-                            furiganaLengthBySegmentLocation: document.furiganaLengthBySegmentLocation
+                            furiganaLengthBySegmentLocation: document.furiganaLengthBySegmentLocation,
+                            pinnedReadingByLocation: document.pinnedFuriganaReadingByLocation
                         ),
                         dictionaryStore: dictionaryStore,
                         lexicon: lexicon,

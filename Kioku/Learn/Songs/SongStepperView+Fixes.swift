@@ -6,11 +6,29 @@ import SwiftUI
 // fix also rewrites the breakdown's copy of the line and its text hash, so correcting the note doesn't
 // mark the breakdown stale.
 extension SongStepperView {
-    // Every fix still waiting in the saved breakdown, in line order.
+    // Every fix still waiting in the saved breakdown, in line order, except ones that would undo a
+    // reading the user chose.
     var pendingFixItems: [SongBreakdownFixItem] {
-        (cachedBreakdown?.lines ?? []).flatMap { line in
+        let items = (cachedBreakdown?.lines ?? []).flatMap { line in
             (line.fixes ?? []).map { SongBreakdownFixItem(lineIndex: line.index, lineText: line.original, fix: $0) }
         }
+        guard items.isEmpty == false, let lines = cachedBreakdown?.lines,
+              let noteReadings, noteReadings.isUsable(for: note.content),
+              noteReadings.chosenReadings.isEmpty == false else { return items }
+        let lineRanges = SongBreakdownLineLocator.noteRanges(for: lines, in: note.content)
+        return items.filter { item in
+            guard let lineRange = lineRanges[item.lineIndex] else { return true }
+            return SongLineFixFilter.contradictsChosenReading(
+                item.fix, inLine: lineRange, of: noteReadings, isWord: isDictionaryWord
+            ) == false
+        }
+    }
+
+    // Whether the dictionary has `surface`, as itself or as a form of one of its words. True without a
+    // dictionary to ask, which leaves the user's reading standing.
+    private func isDictionaryWord(_ surface: String) -> Bool {
+        guard let lexicon else { return true }
+        return lexicon.lookupCandidates(surface: surface).isEmpty == false
     }
 
     // Whether `item` can be applied: the Read tab is behind the sheet and the line is found in the note.
