@@ -16,6 +16,9 @@ struct MultipleChoiceView: View {
     // The question cap the Learn page's launch sheet's count field settled on; nil means "use the
     // default".
     var presetQuestionCount: Int? = nil
+    // The words the next round would cover, for a session that is one round of many; asked at the end,
+    // once this round's answers are in. Nil offers Restart instead.
+    var nextWords: (@MainActor () -> [SavedWord])? = nil
 
     @EnvironmentObject private var wordsStore: WordsStore
     @EnvironmentObject private var notesStore: NotesStore
@@ -278,6 +281,7 @@ struct MultipleChoiceView: View {
     // Shown after the last question is answered.
     private var sessionCompleteState: some View {
         let missed = sessionWords.filter { missedIDs.contains($0.canonicalEntryID) }
+        let next = nextWords?()
         return QuizCompleteView(
             correct: sessionCorrect,
             wrong: sessionWrong,
@@ -289,7 +293,9 @@ struct MultipleChoiceView: View {
             },
             onDone: {
                 if isPresetSession { dismiss() } else { endSession() }
-            }
+            },
+            nextCount: next?.count,
+            onNext: { startSession(with: next ?? []) }
         )
     }
 

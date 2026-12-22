@@ -248,9 +248,14 @@ struct NoteLearnView: View {
         return saved
     }
 
-    // Opens an activity straight away over exactly these words.
+    // Opens one round of an activity straight away over exactly these words.
     private func study(_ batch: [NoteWord], mode: CoverageStudyMode) {
-        launch = CoverageLaunch(words: batch.map(studyCard), count: batch.count, mode: mode)
+        launch = CoverageLaunch(words: batch.map(studyCard), count: NoteLearnProgress.batchSize, mode: mode, isRound: true)
+    }
+
+    // The words the round after this one covers, from the answers recorded so far.
+    private func nextRoundWords() -> [SavedWord] {
+        progress(of: words ?? []).studyBatch.map(studyCard)
     }
 
     // The presented scoped session, re-injecting the stores each activity requires.
@@ -261,7 +266,8 @@ struct NoteLearnView: View {
             case .multipleChoice:
                 MultipleChoiceView(
                     dictionaryStore: dictionaryStore, segmenter: nil,
-                    presetWords: launch.words, presetQuestionCount: launch.count
+                    presetWords: launch.words, presetQuestionCount: launch.count,
+                    nextWords: launch.isRound ? { nextRoundWords() } : nil
                 )
             case .flashcards:
                 FlashcardsView(

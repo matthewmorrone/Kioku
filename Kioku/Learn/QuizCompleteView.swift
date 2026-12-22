@@ -15,6 +15,10 @@ struct QuizCompleteView: View {
     let onPracticeMissed: () -> Void
     let onRestart: () -> Void
     let onDone: () -> Void
+    // How many words the next round would take, for a session opened as one round of many: it moves on
+    // instead of restarting. Nil for any other session; 0 when no words are left.
+    var nextCount: Int? = nil
+    var onNext: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 12) {
@@ -34,14 +38,14 @@ struct QuizCompleteView: View {
             }
 
             if missed.isEmpty {
-                restartButton.buttonStyle(.borderedProminent)
+                againButton.buttonStyle(.borderedProminent)
             } else {
                 missedWords
                 Button { onPracticeMissed() } label: {
                     Label("Practice \(missed.count) Missed", systemImage: "arrow.uturn.left.circle")
                 }
                 .buttonStyle(.borderedProminent)
-                restartButton.buttonStyle(.bordered)
+                againButton.buttonStyle(.bordered)
             }
 
             Button { onDone() } label: {
@@ -54,9 +58,19 @@ struct QuizCompleteView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var restartButton: some View {
-        Button { onRestart() } label: {
-            Label("Restart", systemImage: "arrow.clockwise")
+    // Another round: the next words when there is a next round to go to, else the same words again.
+    @ViewBuilder
+    private var againButton: some View {
+        if let nextCount {
+            if nextCount > 0 {
+                Button { onNext() } label: {
+                    Label(nextCount == 1 ? "Next Word" : "Next \(nextCount) Words", systemImage: "arrow.right.circle")
+                }
+            }
+        } else {
+            Button { onRestart() } label: {
+                Label("Restart", systemImage: "arrow.clockwise")
+            }
         }
     }
 
