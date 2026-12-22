@@ -31,6 +31,7 @@ struct FillInBlankView: View {
     var presetQuestionCount: Int? = nil
 
     @EnvironmentObject private var wordsStore: WordsStore
+    @Environment(\.noteReadings) private var noteReadings
     @Environment(\.dismiss) private var dismiss
 
     @State private var questions: [FillInBlankQuestion] = []
@@ -335,7 +336,7 @@ struct FillInBlankView: View {
         // on this activity's start screen.
         let limit = isPresetSession ? (presetQuestionCount ?? options.count) : options.count
         Task {
-            let items = await LearnWordPool.resolveItems(for: words, dictionaryStore: dictionaryStore)
+            let items = await LearnWordPool.resolveItems(for: words, dictionaryStore: dictionaryStore, noteReadings: noteReadings)
             let built = buildQuestions(from: items, selection: selection)
             // A positive limit caps the quiz; 0 (or blank field) means quiz everything.
             questions = limit > 0 ? Array(built.prefix(limit)) : built

@@ -95,7 +95,8 @@ extension Lexicon {
 // Wrong answers that tempt, for Cloze and Multiple Choice.
 extension Lexicon {
     // Up to `count` words close to this one that are not another right answer: its vector neighbours
-    // minus those that could answer for it (WordRelation.couldAnswerForTheWord). The first of
+    // minus those that could answer for it (WordRelation.couldAnswerForTheWord) or whose English shares
+    // a content word with its own (MeaningWords), so 刃 is offered 牙 and 鋸 but not 刃物 or 剣. The first of
     // `forms` names the word; `ownEntryID` picks its entry among homographs. Empty when the word has no
     // entry or no neighbours (and, logged by relatedNeighbors, when the vectors can't be reached), and
     // the activity then draws its wrong answers from the dictionary pool as before.
@@ -104,6 +105,13 @@ extension Lexicon {
         let entries = lookupEntries(for: surface)
         guard let own = entries.first(where: { $0.entryId == ownEntryID }) ?? entries.first else { return [] }
         let neighbours = relatedNeighbors(forms: forms, ownEntryID: own.entryId, count: count * 4) ?? []
-        return Array(neighbours.filter { $0.relation?.couldAnswerForTheWord != true }.map(\.entry).prefix(count))
+        let ownMeaning = MeaningWords.stems(of: own.senses.flatMap(\.glosses))
+        return Array(
+            neighbours
+                .filter { $0.relation?.couldAnswerForTheWord != true }
+                .map(\.entry)
+                .filter { MeaningWords.stems(of: $0.senses.flatMap(\.glosses)).isDisjoint(with: ownMeaning) }
+                .prefix(count)
+        )
     }
 }

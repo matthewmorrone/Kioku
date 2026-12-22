@@ -11,6 +11,7 @@ struct MultipleChoiceView: View {
     // Finds wrong answers close in meaning to the word asked; without it they come from the pools alone.
     var lexicon: Lexicon? = nil
     @Environment(\.sharedLexicon) private var sharedLexicon
+    @Environment(\.noteReadings) private var noteReadings
     // When non-nil, opens directly into a scoped session over these words (from the Learn page).
     var presetWords: [SavedWord]? = nil
     // The question cap the Learn page's launch sheet's count field settled on; nil means "use the
@@ -351,7 +352,9 @@ struct MultipleChoiceView: View {
         // on this activity's start screen.
         let limit = isPresetSession ? (presetQuestionCount ?? options.count) : options.count
         Task {
-            async let itemsTask = LearnWordPool.resolveItems(for: words, dictionaryStore: dictionaryStore)
+            async let itemsTask = LearnWordPool.resolveItems(
+                for: words, dictionaryStore: dictionaryStore, noteReadings: noteReadings
+            )
             async let dictionaryPoolTask = LearnWordPool.fetchDictionaryDistractorPool(dictionaryStore: dictionaryStore)
             let items = await itemsTask
             let dictionaryDistractorPool = await dictionaryPoolTask

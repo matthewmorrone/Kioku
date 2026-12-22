@@ -26,7 +26,8 @@ struct MultipleChoiceQuestionBuilder {
             }
             let tags = entry.senses.compactMap(\.pos).flatMap { $0.components(separatedBy: ",") }
                 .map { $0.trimmingCharacters(in: .whitespaces) }
-            return text.map { DistractorCandidate(text: $0, wordClass: WordClass.from(posTags: tags)) }
+            let stems = MeaningWords.stems(of: entry.senses.flatMap(\.glosses))
+            return text.map { DistractorCandidate(text: $0, wordClass: WordClass.from(posTags: tags), meaningStems: stems) }
         }
     }
 
@@ -81,14 +82,17 @@ struct MultipleChoiceQuestionBuilder {
         let collidingAnswers = Set(
             items.filter { $0.value(for: step.prompt) == prompt }.map { $0.value(for: step.answer) }
         )
-        // An English answer also rules out every other meaning of the same word: ただ asked as
-        // "ordinary" can't offer "usual", which is the same sense's next gloss.
-        let ownMeanings = step.answer == .meaning ? item.glosses + item.entryGlosses : []
+        // The word's other right answers are ruled out too: every meaning it has (ただ asked as "ordinary"
+        // can't offer "usual"), or its other spellings and readings (宙 read そら can't offer ちゅう).
+        let ownAnswers = item.acceptedAnswers(for: step.answer) + (step.answer == .meaning ? item.entryGlosses : [])
+        // So is any word that means nearly the same, whichever side the options are written on.
+        let ownStems = MeaningWords.stems(of: item.glosses + item.entryGlosses)
         let nearCandidates = nearMissCandidates(for: item, field: step.answer)
         var distractorPool = merged(nearCandidates, fieldPools[step.answer] ?? [])
             .filter { collidingAnswers.contains($0.text) == false && $0.text != correct }
             .filter { candidate in
-                ownMeanings.contains { DistractorRefinementPolicy.matchesLoosely($0, candidate.text) } == false
+                candidate.meaningStems.isDisjoint(with: ownStems)
+                    && ownAnswers.contains { DistractorRefinementPolicy.matchesLoosely($0, candidate.text) } == false
             }
         guard distractorPool.isEmpty == false else { return nil }
 
@@ -122,7 +126,7 @@ struct MultipleChoiceQuestionBuilder {
             credits: step.credits,
             hasKanjiForm: item.hasKanjiForm,
             answerField: step.answer,
-            acceptedAnswers: step.answer == .meaning ? item.glosses + item.entryGlosses : [correct],
+            acceptedAnswers: ownAnswers,
             candidatePool: ranked
         )
     }
@@ -136,7 +140,9 @@ struct MultipleChoiceQuestionBuilder {
         for item in items {
             let text = item.value(for: field)
             guard seen.insert(text).inserted else { continue }
-            result.append(DistractorCandidate(text: text, wordClass: item.wordClass))
+            result.append(DistractorCandidate(
+                text: text, wordClass: item.wordClass, meaningStems: MeaningWords.stems(of: item.entryGlosses)
+            ))
         }
         return result
     }

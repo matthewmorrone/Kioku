@@ -9,7 +9,8 @@ nonisolated enum WordCardContentResolver {
     // Builds the card content for `word`, or nil when the entry is missing from the dictionary.
     // Meanings combine whole-sense selections (the sense's first gloss) with gloss-level picks (that
     // exact gloss), dropping duplicates; with no selection the entry's first gloss stands in.
-    static func resolve(word: SavedWord, store: DictionaryStore) -> WordCardContent? {
+    // `noteReading` is the reading the note being studied gives the word, if any.
+    static func resolve(word: SavedWord, store: DictionaryStore, noteReading: String? = nil) -> WordCardContent? {
         let entry: DictionaryEntry
         do {
             guard let found = try store.lookupEntry(entryID: word.canonicalEntryID) else { return nil }
@@ -18,16 +19,18 @@ nonisolated enum WordCardContentResolver {
             AppLog.error(.dictionary, "[WordCardContentResolver] lookup failed for entry \(word.canonicalEntryID): \(error)")
             return nil
         }
-        return resolve(word: word, entry: entry, store: store)
+        return resolve(word: word, entry: entry, store: store, noteReading: noteReading)
     }
 
     // The same content from an entry the caller already fetched — the Anki export fetches entries in
     // batches rather than one query per word.
-    static func resolve(word: SavedWord, entry: DictionaryEntry, store: DictionaryStore) -> WordCardContent {
+    static func resolve(
+        word: SavedWord, entry: DictionaryEntry, store: DictionaryStore, noteReading: String? = nil
+    ) -> WordCardContent {
         let forms = WordFormResolver.kanjiAndKana(
             entry: entry, store: store, entryID: word.canonicalEntryID,
             selectedSenseIDs: word.selectedSenseIDs, selectedGlosses: word.selectedGlosses,
-            chosenReading: word.selectedReading
+            chosenReading: word.selectedReading, noteReading: noteReading
         )
         return WordCardContent(
             surface: word.surface,
