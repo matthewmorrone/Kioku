@@ -53,18 +53,25 @@ struct WordPageTarget {
     // Inverts WordDetailView.projectedReading: swaps the inflected surface's okurigana for the base
     // form's in the reading (こわくない → こわい) and keeps it only when it lands on one of the
     // entry's kana forms.
-    private static func baseReading(of reading: String, openedSurface: String, entry: DictionaryEntry) -> String? {
+    static func baseReading(of reading: String, openedSurface: String, entry: DictionaryEntry) -> String? {
         if entry.kanaForms.contains(where: { $0.text == reading }) { return reading }
-        let surf = Array(openedSurface)
         for kanjiForm in entry.kanjiForms {
-            let base = Array(kanjiForm.text)
-            let prefixLength = zip(base, surf).prefix(while: { $0 == $1 }).count
-            guard prefixLength > 0, prefixLength < base.count, prefixLength < surf.count else { continue }
-            let surfaceSuffix = String(surf[prefixLength...])
-            guard reading.hasSuffix(surfaceSuffix) else { continue }
-            let candidate = String(reading.dropLast(surfaceSuffix.count)) + String(base[prefixLength...])
+            guard let candidate = swappingEnding(of: reading, from: openedSurface, to: kanjiForm.text) else { continue }
             if entry.kanaForms.contains(where: { $0.text == candidate }) { return candidate }
         }
         return nil
+    }
+
+    // Turns the reading of an inflected `surface` into that of its dictionary form `base` by swapping
+    // the ending the two don't share (怖くない → 怖い turns こわくない into こわい). Nil when they share no
+    // start, nothing of one is left past it, or the reading doesn't end the way the surface does.
+    static func swappingEnding(of reading: String, from surface: String, to base: String) -> String? {
+        let surf = Array(surface)
+        let base = Array(base)
+        let prefixLength = zip(base, surf).prefix(while: { $0 == $1 }).count
+        guard prefixLength > 0, prefixLength < base.count, prefixLength < surf.count else { return nil }
+        let surfaceSuffix = String(surf[prefixLength...])
+        guard reading.hasSuffix(surfaceSuffix) else { return nil }
+        return String(reading.dropLast(surfaceSuffix.count)) + String(base[prefixLength...])
     }
 }

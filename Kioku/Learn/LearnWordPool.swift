@@ -116,8 +116,11 @@ enum LearnWordPool {
     // correlated back to their word via entryID afterward — this project's default actor isolation
     // would otherwise make the lookup implicitly @MainActor, silently serializing every
     // "concurrent" lookup back onto the main thread. Drops any word whose lookup fails or yields no
-    // gloss, since it could not supply a prompt or an answer.
-    static func resolveItems(for words: [SavedWord], dictionaryStore: DictionaryStore?) async -> [StudyItem] {
+    // gloss, since it could not supply a prompt or an answer. `noteReadings` is what the note being
+    // studied reads each word as, by entry id; it is empty for a session that isn't over one note.
+    static func resolveItems(
+        for words: [SavedWord], dictionaryStore: DictionaryStore?, noteReadings: [Int64: String] = [:]
+    ) async -> [StudyItem] {
         guard let store = dictionaryStore else { return [] }
         var wordsByID: [Int64: SavedWord] = [:]
         for word in words { wordsByID[word.canonicalEntryID] = word }
@@ -129,11 +132,12 @@ enum LearnWordPool {
                 let selectedSenseIDs = word.selectedSenseIDs
                 let selectedGlosses = word.selectedGlosses
                 let chosenReading = word.selectedReading
+                let noteReading = noteReadings[entryID]
                 group.addTask {
                     await resolveWordFields(
                         store: store, entryID: entryID, surface: surface,
                         selectedSenseIDs: selectedSenseIDs, selectedGlosses: selectedGlosses,
-                        chosenReading: chosenReading
+                        chosenReading: chosenReading, noteReading: noteReading
                     )
                 }
             }
@@ -195,14 +199,15 @@ enum LearnWordPool {
             var seenMeaning: Set<String> = []
             for row in rows {
                 let wordClass = WordClass.from(posTags: row.posTags)
+                let stems = MeaningWords.stems(of: [row.gloss].compactMap { $0 })
                 if let text = row.kanji, text.isEmpty == false, seenKanji.insert(text).inserted {
-                    kanji.append(DistractorCandidate(text: text, wordClass: wordClass))
+                    kanji.append(DistractorCandidate(text: text, wordClass: wordClass, meaningStems: stems))
                 }
                 if let text = row.kana, text.isEmpty == false, seenKana.insert(text).inserted {
-                    kana.append(DistractorCandidate(text: text, wordClass: wordClass))
+                    kana.append(DistractorCandidate(text: text, wordClass: wordClass, meaningStems: stems))
                 }
                 if let text = row.gloss, text.isEmpty == false, seenMeaning.insert(text).inserted {
-                    meaning.append(DistractorCandidate(text: text, wordClass: wordClass))
+                    meaning.append(DistractorCandidate(text: text, wordClass: wordClass, meaningStems: stems))
                 }
             }
             return [.kanji: kanji, .kana: kana, .meaning: meaning]
@@ -217,7 +222,8 @@ enum LearnWordPool {
         surface: String,
         selectedSenseIDs: [Int64],
         selectedGlosses: [GlossRef],
-        chosenReading: String?
+        chosenReading: String?,
+        noteReading: String?
     ) async -> ResolvedWordFields? {
         guard let data = try? store.fetchWordDisplayData(entryID: entryID, surface: surface) else {
             return nil
@@ -257,7 +263,7 @@ enum LearnWordPool {
         let forms = WordFormResolver.kanjiAndKana(
             entry: data.entry, store: store, entryID: entryID,
             selectedSenseIDs: selectedSenseIDs, selectedGlosses: selectedGlosses,
-            chosenReading: chosenReading
+            chosenReading: chosenReading, noteReading: noteReading
         )
         let senseRestrictions: [SenseRestriction]
         do {

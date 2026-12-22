@@ -59,6 +59,7 @@ nonisolated enum DistractorRefinementPolicy {
     ) -> [String] {
         var seen = Set(alreadyChosen).union(request.candidates).union(request.acceptedAnswers)
         seen.insert(request.correct)
+        let ownStems = MeaningWords.stems(of: request.acceptedAnswers + [request.correct])
         var result: [String] = []
         for candidate in refinement.invented {
             let trimmed = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -68,6 +69,9 @@ nonisolated enum DistractorRefinementPolicy {
             guard seen.contains(where: { matchesLoosely($0, trimmed) }) == false else { continue }
             guard scriptFits(trimmed, field: request.answerField) else { continue }
             if request.answerField != .meaning, isRealWord(trimmed) == false { continue }
+            // Nor is a meaning that shares a content word with the right one, as in the pool itself.
+            if request.answerField == .meaning,
+               MeaningWords.stems(of: [trimmed]).isDisjoint(with: ownStems) == false { continue }
             seen.insert(trimmed)
             result.append(trimmed)
         }

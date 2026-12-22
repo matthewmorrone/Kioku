@@ -240,12 +240,14 @@ struct NoteLearnView: View {
         )
     }
 
-    // The card a study session or word page gets for a note word: the user's own when it is saved, with
-    // the reading this note gives it (刃 sung やいば, not は) for that session only.
+    // The card a study session or word page gets for a note word: the user's own when it is saved.
     private func studyCard(_ word: NoteWord) -> SavedWord {
-        guard var saved = wordsStore.word(forEntryID: word.id) else { return word.cardWithNoteReading }
-        if let reading = word.reading { saved.selectedReading = reading }
-        return saved
+        wordsStore.word(forEntryID: word.id) ?? word.card
+    }
+
+    // The readings this note gives its words, which its study sessions use (宙 sung そら, not ちゅう).
+    private var noteReadings: [Int64: String] {
+        (words ?? []).reduce(into: [:]) { $0[$1.id] = $1.reading }
     }
 
     // Opens one round of an activity straight away over exactly these words.
@@ -283,5 +285,6 @@ struct NoteLearnView: View {
         }
         .environmentObject(wordsStore)
         .environmentObject(notesStore)
+        .environment(\.noteReadings, noteReadings)
     }
 }

@@ -36,10 +36,13 @@ nonisolated enum WordClass: String, Sendable {
     }
 }
 
-// One option that could stand in as a wrong answer, paired with what kind of word it is.
+// One option that could stand in as a wrong answer, paired with what kind of word it is and the content
+// words of its meaning (MeaningWords), which rule it out for a word that means nearly the same. Empty
+// when its meaning isn't known.
 nonisolated struct DistractorCandidate: Equatable, Sendable {
     let text: String
     let wordClass: WordClass
+    var meaningStems: Set<String> = []
 }
 
 // Picks which wrong answers a multiple-choice question offers. Split out from the view because the

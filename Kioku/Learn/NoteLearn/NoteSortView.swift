@@ -150,14 +150,16 @@ struct NoteSortView: View {
     }
 
     // Resolves the current word's reading and meanings, through the resolver the study cards use, so
-    // the pass shows what a flashcard will. The user's own card wins when the word is already saved.
+    // the pass shows what a flashcard will: the user's own card when the word is already saved, read the
+    // way this note reads it.
     private func loadContent() async {
         guard words.indices.contains(index), let dictionaryStore else { return }
         let word = words[index]
-        let card = wordsStore.word(forEntryID: word.id) ?? word.cardWithNoteReading
+        let card = wordsStore.word(forEntryID: word.id) ?? word.card
         let entry = word.entry
+        let reading = word.reading
         let resolved = await Task.detached(priority: .userInitiated) {
-            WordCardContentResolver.resolve(word: card, entry: entry, store: dictionaryStore)
+            WordCardContentResolver.resolve(word: card, entry: entry, store: dictionaryStore, noteReading: reading)
         }.value
         guard Task.isCancelled == false else { return }
         content = resolved

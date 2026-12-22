@@ -52,6 +52,7 @@ struct FlashcardCard: View {
     @EnvironmentObject private var notesStore: NotesStore
     @EnvironmentObject private var wordsStore: WordsStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.noteReadings) private var noteReadings
     // Opt-in Japanese theme: when off, every styled element below falls back to its original look.
     @AppStorage(Theme.storageKey) private var japaneseTheme = false
 
@@ -180,8 +181,9 @@ struct FlashcardCard: View {
     private func resolveLiveContent() async -> FlashcardLiveContent? {
         guard let store = dictionaryStore else { return nil }
         let word = self.word
+        let noteReading = noteReadings[word.canonicalEntryID]
         return await Task.detached(priority: .utility) {
-            guard let content = WordCardContentResolver.resolve(word: word, store: store) else { return nil }
+            guard let content = WordCardContentResolver.resolve(word: word, store: store, noteReading: noteReading) else { return nil }
             return FlashcardLiveContent(
                 surface: content.surface, kanji: content.kanji, kana: content.kana, meanings: content.meanings
             )

@@ -39,6 +39,22 @@ final class LearnWordPoolTests: XCTestCase {
         XCTAssertTrue(item.hasKanjiForm)
     }
 
+    // In a session over one note, a word is quizzed on the reading the note gives it, even one the
+    // dictionary doesn't list for it; the word's own reading stays one of the accepted answers.
+    func testNoteReadingWinsOverTheWordsOwn() async throws {
+        let entry = try XCTUnwrap(try store.lookup(surface: "宙", mode: .kanjiAndKana).first)
+        let word = SavedWord(canonicalEntryID: entry.entryId, surface: "宙")
+
+        let own = await LearnWordPool.resolveItems(for: [word], dictionaryStore: store)
+        let noted = await LearnWordPool.resolveItems(
+            for: [word], dictionaryStore: store, noteReadings: [entry.entryId: "そら"]
+        )
+
+        XCTAssertEqual(own.first?.value(for: .kana), "ちゅう")
+        XCTAssertEqual(noted.first?.value(for: .kana), "そら")
+        XCTAssertEqual(noted.first?.acceptedAnswers(for: .kana), ["そら", "ちゅう"])
+    }
+
     // The dictionary-wide distractor supplement (used to widen Multiple Choice's pool beyond the
     // learner's own saved words) returns a non-empty, word-class-tagged pool for every field.
     func testFetchDictionaryDistractorPoolReturnsCandidatesForEveryField() async throws {

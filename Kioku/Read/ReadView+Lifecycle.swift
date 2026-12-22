@@ -555,13 +555,7 @@ extension ReadView {
                         segmenter: segmenter,
                         surfaceReadingData: surfaceReadingData,
                         kanjiReadingFallback: kanjiReadingFallback,
-                        noteReadings: NoteReadingSnapshot(
-                            text: document.text,
-                            segmentRanges: document.segmentRanges,
-                            furiganaBySegmentLocation: document.furiganaBySegmentLocation,
-                            furiganaLengthBySegmentLocation: document.furiganaLengthBySegmentLocation,
-                            pinnedReadingByLocation: document.pinnedFuriganaReadingByLocation
-                        ),
+                        noteReadings: noteReadingSnapshot,
                         dictionaryStore: dictionaryStore,
                         lexicon: lexicon,
                         segmenterRevision: segmenterRevision,
