@@ -1,7 +1,7 @@
 import SwiftUI
 
-// The Read tab's debug menu: tools that rewrite the open note's text. Opened from the edit-mode
-// button's display-options popover, beside Cleanup, in debug builds.
+// The Read tab's debug menu: tools that rewrite the open note's text. Opened from its own button at
+// the start of the bottom row, in debug builds.
 extension ReadView {
     // The debug menu's sheet, handed the note's live text and the ways to search and change it.
     var noteToolsSheet: some View {
@@ -17,10 +17,22 @@ extension ReadView {
         )
     }
 
-    // Closes the popover and opens the debug menu, as Cleanup does with its review sheet.
-    func openNoteTools() {
-        readSheets.isShowingDisplayOptions = false
-        readSheets.isShowingNoteTools = true
+    // Opens the debug menu. Styled as the bottom row's other buttons; off while the note is empty.
+    var noteToolsButton: some View {
+        let isEnabled = document.text.isEmpty == false
+        return Button {
+            readSheets.isShowingNoteTools = true
+        } label: {
+            Image(systemName: "ladybug")
+                .scaledFont(size: titleButtonIconSize, weight: .semibold)
+                .foregroundStyle(ReadToggleAppearance.foreground(isOn: isEnabled))
+                .frame(width: titleButtonSide, height: titleButtonSide)
+                .background(Circle().fill(ReadToggleAppearance.background))
+        }
+        .buttonStyle(.plain)
+        .disabled(isEnabled == false)
+        .opacity(isEnabled ? 1 : 0.5)
+        .accessibilityLabel("Debug")
     }
 
     // Writes the accepted regex replacements: the open note through the same edit Cleanup makes, the

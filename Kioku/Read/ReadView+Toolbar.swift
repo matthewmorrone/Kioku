@@ -19,9 +19,13 @@ enum ReadToggleAppearance {
 
 // Toolbar buttons and display options popover for ReadView.
 extension ReadView {
-    // Renders action buttons for segmentation and display controls: extract-words / reset / edit.
+    // Renders action buttons for segmentation and display controls: extract-words / reset / edit, with
+    // the debug menu's button apart from them at the other end of the row in debug builds.
     var toolbarButtons: some View {
         HStack {
+            #if DEBUG
+            noteToolsButton
+            #endif
             Spacer()
             titleExtractWordsButton
                 .tourTarget(.readExtractWords)
@@ -450,18 +454,6 @@ extension ReadView {
             ) {
                 startCleanup()
             }
-
-            #if DEBUG
-            displayOptionRow(
-                title: "Debug",
-                systemImage: "ladybug",
-                isEnabled: false,
-                isActionDisabled: document.text.isEmpty,
-                info: "Regex search and replace, and readings in parentheses turned into furigana."
-            ) {
-                openNoteTools()
-            }
-            #endif
         }
         .padding(12)
         .frame(width: 270)
