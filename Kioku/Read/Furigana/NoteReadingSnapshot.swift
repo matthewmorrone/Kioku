@@ -8,6 +8,22 @@ struct NoteReadingSnapshot: Equatable {
     let segmentRanges: [Range<String.Index>]
     let furiganaBySegmentLocation: [Int: String]
     let furiganaLengthBySegmentLocation: [Int: Int]
+    // Where the user set the reading by hand (ReadDocumentState.pinnedFuriganaReadingByLocation).
+    var pinnedReadingByLocation: [Int: String] = [:]
+
+    // The readings the user set by hand, in text order. A pin only counts while the page still shows
+    // that reading there.
+    var chosenReadings: [ChosenReading] {
+        let ns = text as NSString
+        return pinnedReadingByLocation.sorted { $0.key < $1.key }.compactMap { location, reading in
+            guard furiganaBySegmentLocation[location] == reading,
+                  let length = furiganaLengthBySegmentLocation[location], length > 0,
+                  location + length <= ns.length else { return nil }
+            let range = NSRange(location: location, length: length)
+            let word = segmentRanges.lazy.map { NSRange($0, in: text) }.first { NSLocationInRange(location, $0) }
+            return ChosenReading(range: range, reading: reading, word: ns.substring(with: word ?? range))
+        }
+    }
 
     // True when the snapshot describes `noteText` and carries any analysis at all — an empty
     // one (the Read tab hadn't finished segmenting) or one for other text can't be sliced.

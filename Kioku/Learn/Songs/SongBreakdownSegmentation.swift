@@ -5,7 +5,7 @@ import Foundation
 // boundaries and readings instead of its own — the breakdown's word list then lines up with
 // the words the user taps on the page. One row per non-blank note line, numbered the way the
 // prompt numbers lines: `Line 3: 夢[ゆめ] | を | 見[み]た`, a reading in brackets right after the
-// kanji run it covers.
+// kanji run it covers. Words whose reading the user set by hand are listed again at the end.
 enum SongBreakdownSegmentation {
 
     // The section body, or "" when the snapshot carries no segmentation for its text — the
@@ -24,7 +24,22 @@ enum SongBreakdownSegmentation {
             lineNumber += 1
             rows.append("Line \(lineNumber): " + segments(in: lineRange, of: snapshot).joined(separator: " | "))
         }
+        let chosen = chosenReadings(in: snapshot)
+        if chosen.isEmpty == false { rows.append("Chosen readings: " + chosen.joined(separator: ", ")) }
         return rows.joined(separator: "\n")
+    }
+
+    // The words whose reading the user set by hand, once each in the rows' own markup, so rule 12 can
+    // tell the model they are meant (運命[さだめ]).
+    private static func chosenReadings(in snapshot: NoteReadingSnapshot) -> [String] {
+        let text = snapshot.text as NSString
+        var seen: Set<String> = []
+        return snapshot.chosenReadings.map { chosen in
+            let segment = snapshot.segmentRanges.lazy.map { NSRange($0, in: snapshot.text) }
+                .first { NSLocationInRange(chosen.range.location, $0) }
+            return annotated(segment ?? chosen.range, in: text, snapshot: snapshot)
+        }
+        .filter { seen.insert($0).inserted }
     }
 
     // The line's segments in order, each with its readings inlined; segments without a letter
