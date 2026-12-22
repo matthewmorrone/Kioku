@@ -3,7 +3,7 @@ import SwiftUI
 // Renders the Learn page for one note, a sheet over the Read tab: where the user stands with the note's
 // words and the one thing to do next, sorting the words they haven't decided on, then studying the
 // ones they don't know a few at a time until those are mastered.
-// Major sections: progress card (count, bar, legend, next-step button), JLPT breakdown card, the sorting
+// Major sections: progress card (count, bar, legend, next-step button, Song Quiz for a song), JLPT breakdown card, the sorting
 // pass, which takes over the page while it runs, and the page's first-visit tour over it all.
 struct NoteLearnView: View {
     let note: Note
@@ -17,6 +17,7 @@ struct NoteLearnView: View {
     @EnvironmentObject private var notesStore: NotesStore
     @EnvironmentObject private var wordListsStore: WordListsStore
     @EnvironmentObject private var historyStore: HistoryStore
+    @EnvironmentObject private var songBreakdownStore: SongBreakdownStore
 
     // Nil until the words are read.
     @State private var words: [NoteWord]?
@@ -29,6 +30,7 @@ struct NoteLearnView: View {
     @State private var launch: CoverageLaunch?
     // The word chip tapped in an expanded level's word list — presents its WordDetailView.
     @State private var selectedWord: SavedWord?
+    @State private var isShowingSongQuiz = false
 
     var body: some View {
         Group {
@@ -72,6 +74,20 @@ struct NoteLearnView: View {
         .sheet(item: $launch) { launch in
             studySheet(for: launch)
         }
+        .sheet(isPresented: $isShowingSongQuiz) {
+            if let songBreakdown {
+                NavigationStack {
+                    SongQuizView(note: note, breakdown: songBreakdown)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button { isShowingSongQuiz = false } label: {
+                                    Label("Close", systemImage: "xmark")
+                                }
+                            }
+                        }
+                }
+            }
+        }
         .sheet(item: $selectedWord) { word in
             WordDetailView(word: word, reading: nil, dictionaryStore: dictionaryStore, segmenter: nil, noteID: note.id)
                 .environmentObject(wordsStore)
@@ -100,6 +116,11 @@ struct NoteLearnView: View {
         }
     }
 
+    // The breakdown Song Quiz would ask from; nil when this note can't be quizzed that way.
+    private var songBreakdown: SongBreakdown? {
+        SongQuizSession.breakdown(for: note, in: songBreakdownStore)
+    }
+
     // How many of the note's words are known, and the next step as the page's one filled button.
     private func progressCard(_ progress: NoteLearnProgress, words: [NoteWord]) -> some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -118,6 +139,12 @@ struct NoteLearnView: View {
             }
             .tourTarget(.noteLearnProgress)
             nextStepButtons(progress)
+            if songBreakdown != nil {
+                Button { isShowingSongQuiz = true } label: {
+                    stepLabel("Song Quiz", systemImage: "music.quarternote.3")
+                }
+                .buttonStyle(.bordered)
+            }
             Button("Study All Words") {
                 pendingSelection = CoverageStudySelection(title: "All words", words: words.map(studyCard))
             }

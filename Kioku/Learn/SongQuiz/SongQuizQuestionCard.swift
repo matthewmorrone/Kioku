@@ -1,9 +1,9 @@
 import SwiftUI
 
 // Renders the question the Song Quiz stopped for. Major sections: the prompt (the upcoming line with
-// a blank, the word to define, or the song question), the answer area (four choice buttons or a
+// a blank, the word to define, the line just sung, or the song question), the answer area (four choice buttons or a
 // text field), and after answering, the verdict with the right answer and a Continue button that
-// plays on from the line. Song questions (written by a model) carry a "Wrong question" button that
+// plays the song on. Song questions (written by a model) carry a "Wrong question" button that
 // drops them for good.
 struct SongQuizQuestionCard: View {
     let question: SongQuizQuestion
@@ -56,6 +56,12 @@ struct SongQuizQuestionCard: View {
                 .foregroundStyle(.secondary)
             Text(line)
                 .font(.title2)
+        case .lineMeaning(let line, _, _):
+            Text("What did that line say?")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Text(line)
+                .font(.title2)
         case .song(let songQuestion):
             Text("About the song")
                 .font(.subheadline)
@@ -69,7 +75,7 @@ struct SongQuizQuestionCard: View {
     @ViewBuilder
     private var answerSection: some View {
         switch question {
-        case .fillChoice(_, _, let choices), .meaning(_, _, _, let choices):
+        case .fillChoice(_, _, let choices), .meaning(_, _, _, let choices), .lineMeaning(_, _, let choices):
             choiceButtons(choices)
         case .song(let songQuestion):
             choiceButtons(songQuestion.choices)

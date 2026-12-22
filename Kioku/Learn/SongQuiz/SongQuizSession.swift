@@ -1,8 +1,8 @@
 import Combine
 import Foundation
 
-// Runs one Song Quiz: plays the song from the top, pauses just before each stop's line, asks that
-// stop's questions, then plays on from the start of that line so the answer is heard sung. Owns
+// Runs one Song Quiz: plays the song from the top, pauses at each stop, asks that stop's questions,
+// then plays on from there, so the answer to a question about the coming line is heard sung. Owns
 // its own AudioPlaybackController so the Read tab's player state is never touched.
 @MainActor
 final class SongQuizSession: ObservableObject {
@@ -40,6 +40,16 @@ final class SongQuizSession: ObservableObject {
 
     // The 1-based number of the question on screen, counting flagged ones as asked.
     var questionNumber: Int { records.count + flaggedCount + (lastRecord == nil ? 1 : 0) }
+
+    // The breakdown a quiz of `note` asks from: nil when the note has no audio, or no breakdown of its
+    // current lyrics, so it can't be quizzed.
+    static func breakdown(for note: Note, in store: SongBreakdownStore) -> SongBreakdown? {
+        guard note.audioAttachmentID != nil,
+              let breakdown = store.breakdown(forNoteID: note.id),
+              breakdown.lines.isEmpty == false,
+              breakdown.sourceTextHash == SongBreakdownService.sha256(note.content) else { return nil }
+        return breakdown
+    }
 
     // Loads the audio and cues, fetches (or reuses) the song questions, builds the stops and
     // starts playing. Ends in `.failed` with a reason when the song can't be quizzed.
@@ -93,8 +103,8 @@ final class SongQuizSession: ObservableObject {
         phase = .answered(isCorrect: isCorrect)
     }
 
-    // Moves past an answered question: the stop's next question, or on with the song from the
-    // start of the stop's line.
+    // Moves past an answered question: the stop's next question, or on with the song from where it
+    // paused.
     func proceed() {
         guard case .answered = phase else { return }
         advance()
@@ -116,7 +126,7 @@ final class SongQuizSession: ObservableObject {
         return false
     }
 
-    // Moves to the stop's next question, or on with the song from the start of the stop's line.
+    // Moves to the stop's next question, or on with the song from where it paused.
     private func advance() {
         let stop = stops[stopIndex]
         if questionIndex + 1 < stop.questions.count {
@@ -156,7 +166,7 @@ final class SongQuizSession: ObservableObject {
         return index.flatMap { index in lines.first { $0.index == index }?.original }
     }
 
-    // Plays from `startMs` up to the next stop's line, or to the end of the song.
+    // Plays from `startMs` up to the next stop, or to the end of the song.
     private func playSegment(from startMs: Int) {
         let songEndMs = Int(player.duration * 1000)
         let nextStopMs = stops.indices.contains(stopIndex) ? stops[stopIndex].startMs : nil
@@ -189,7 +199,8 @@ final class SongQuizSession: ObservableObject {
     // The right answer to `question`, as shown after answering.
     static func correctAnswer(for question: SongQuizQuestion) -> String {
         switch question {
-        case .fillChoice(_, let answer, _), .fillTyped(_, let answer, _), .meaning(_, _, let answer, _):
+        case .fillChoice(_, let answer, _), .fillTyped(_, let answer, _), .meaning(_, _, let answer, _),
+             .lineMeaning(_, let answer, _):
             return answer
         case .song(let songQuestion):
             return songQuestion.choices[songQuestion.answerIndex]

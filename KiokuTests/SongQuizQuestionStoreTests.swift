@@ -98,6 +98,83 @@ final class SongQuizQuestionStoreTests: XCTestCase {
         XCTAssertEqual(stops.last?.questions, [.song(late)])
     }
 
+    // Six lines with a word and a gist each, sung back to back for three seconds a line.
+    private var quizLines: [SongLine] {
+        let gists = ["The stars fall", "She runs home", "Winter never ends", "Your voice fades", "Open that door", "We were children"]
+        return gists.enumerated().map { offset, gist in
+            SongLine(
+                index: offset + 1, original: "愛\(offset)", romaji: nil,
+                words: [SongWord(surface: "愛", sungRomaji: "ai", definition: "love")],
+                gist: gist, grammarNote: nil, reference: nil
+            )
+        }
+    }
+
+    // The sung range of each of `lines`, three seconds a line with no pause between.
+    private func backToBackRanges(_ lines: [SongLine]) -> [Int: (startMs: Int, endMs: Int)] {
+        Dictionary(uniqueKeysWithValues: lines.map { ($0.index, (startMs: $0.index * 3000, endMs: ($0.index + 1) * 3000)) })
+    }
+
+    // What a line said is asked where the line ends, with its gist among four choices.
+    func testLineQuestionComesAfterItsLine() throws {
+        let lines = Array(quizLines.prefix(5))
+        let ranges = backToBackRanges(lines)
+        var generator = SystemRandomNumberGenerator()
+        let stops = SongQuizBuilder.stops(lines: lines, ranges: ranges, songQuestions: [], using: &generator)
+        XCTAssertEqual(stops.count, 1)
+        let stop = try XCTUnwrap(stops.first)
+        let line = try XCTUnwrap(lines.first { $0.index == stop.lineIndex })
+        XCTAssertEqual(stop.startMs, ranges[line.index]?.endMs)
+        guard case .lineMeaning(let original, let answer, let choices)? = stop.questions.first else {
+            return XCTFail("expected a question about the line")
+        }
+        XCTAssertEqual(original, line.original)
+        XCTAssertEqual(answer, line.gist)
+        XCTAssertEqual(choices.count, 4)
+        XCTAssertTrue(choices.contains(answer))
+    }
+
+    // A repeat of the line, worded differently in English, is never offered as a wrong answer.
+    func testLineQuestionLeavesOutItsRepeats() {
+        var lines = Array(quizLines.prefix(4))
+        lines.append(SongLine(
+            index: 5, original: lines[0].original, romaji: nil, words: [], gist: "Shooting lights descend",
+            grammarNote: nil, reference: .sameAsLine(1)
+        ))
+        var generator = SystemRandomNumberGenerator()
+        let stops = SongQuizBuilder.stops(lines: lines, ranges: [1: (0, 3000)], songQuestions: [], using: &generator)
+        guard case .lineMeaning(_, _, let choices)? = stops.first?.questions.first else {
+            return XCTFail("expected a question about the line")
+        }
+        XCTAssertFalse(choices.contains("Shooting lights descend"))
+    }
+
+    // A stop after one line and a stop before the next, with nothing played between, are one stop
+    // that asks about the line just sung first.
+    func testAdjacentStopsMerge() {
+        let lines = quizLines
+        let ranges = backToBackRanges(lines)
+        var generator = SystemRandomNumberGenerator()
+        for _ in 0..<50 {
+            let stops = SongQuizBuilder.stops(lines: lines, ranges: ranges, songQuestions: [], using: &generator)
+            XCTAssertEqual(stops.reduce(0) { $0 + $1.questions.count }, 2)
+            let times = stops.compactMap(\.startMs)
+            XCTAssertEqual(times, times.sorted())
+            XCTAssertEqual(Set(times).count, times.count)
+            if stops.count == 1 {
+                guard case .lineMeaning? = stops[0].questions.first else {
+                    return XCTFail("the line just sung is asked about first")
+                }
+            }
+        }
+    }
+
+    // Gists that share most of their words can't stand against each other as right and wrong.
+    func testNearlyEqualGistsReadAlike() {
+        XCTAssertTrue(SongQuizBuilder.readsAlike("I want to see you", "I want to see you now"))
+        XCTAssertFalse(SongQuizBuilder.readsAlike("The stars are falling", "She runs home alone"))
+    }
+
     // A typed word accepts its surface and its sung reading in kana.
     func testTypedAnswersIncludeSungReading() {
         let word = SongWord(surface: "愛", sungRomaji: "ai", definition: "love")

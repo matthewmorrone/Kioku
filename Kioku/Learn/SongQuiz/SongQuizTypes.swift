@@ -23,16 +23,19 @@ nonisolated struct SongQuizCachedQuestions: Codable, Equatable, Sendable {
 //   .fillChoice — the upcoming line with one word blanked; pick the word from four
 //   .fillTyped  — the same, typed (romaji or kana is accepted, graded by AnswerScorer)
 //   .meaning    — what a word in the upcoming line means; pick from four glosses
+//   .lineMeaning — what the line just sung says; pick from four lines' gists
 //   .song       — a general question about the song from the cached LLM set
 enum SongQuizQuestion: Equatable {
     case fillChoice(blankedLine: String, answer: String, choices: [String])
     case fillTyped(blankedLine: String, answer: String, accepted: [String])
     case meaning(surface: String, line: String, answer: String, choices: [String])
+    case lineMeaning(line: String, answer: String, choices: [String])
     case song(SongQuizSongQuestion)
 }
 
-// A point in the song where playback pauses and questions are asked. `startMs` is the start of the
-// line about to be sung; nil means the stop comes after the song has finished.
+// A point in the song where playback pauses and questions are asked. `startMs` is where it pauses and
+// plays on from: the start of the line about to be sung, or the end of the line just sung when that
+// line is what's asked about. nil means the stop comes after the song has finished.
 struct SongQuizStop: Equatable {
     let lineIndex: Int?
     let startMs: Int?

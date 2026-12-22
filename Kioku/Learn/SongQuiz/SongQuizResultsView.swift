@@ -45,6 +45,8 @@ struct SongQuizResultsView: View {
             return blankedLine
         case .meaning(let surface, _, _, _):
             return "What 「\(surface)」 means"
+        case .lineMeaning(let line, _, _):
+            return line
         case .song(let songQuestion):
             return songQuestion.question
         }

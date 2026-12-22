@@ -36,12 +36,7 @@ struct SongQuizHomeView: View {
 
     // Notes with audio and a breakdown matching their current lyrics, in the Notes tab's order.
     private var quizzableNotes: [Note] {
-        notesStore.notes.filter { note in
-            guard note.audioAttachmentID != nil,
-                  let breakdown = songBreakdownStore.breakdown(forNoteID: note.id),
-                  breakdown.lines.isEmpty == false else { return false }
-            return breakdown.sourceTextHash == SongBreakdownService.sha256(note.content)
-        }
+        notesStore.notes.filter { SongQuizSession.breakdown(for: $0, in: songBreakdownStore) != nil }
     }
 
     // The song chosen in the menu, the first quizzable one until the user picks.
