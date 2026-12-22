@@ -5,6 +5,7 @@ import Foundation
 enum TourTargetID: String, Hashable {
     case readText
     case readBreakdown
+    case readLearn
     case readLyrics
     case readExtractWords
     case readReset

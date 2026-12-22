@@ -25,8 +25,7 @@ nonisolated enum LearnNextRanking {
         for note in notes {
             for segment in note.segments {
                 let surface = segment.surface.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard surface.contains(where: \.isLetter),
-                      ScriptClassifier.isKanaText(surface) == false || surface.count > 1 else { continue }
+                guard isWordSurface(surface) else { continue }
                 let entry = resolvedEntry(surface: surface, chosenEntryID: segment.chosenEntryID, lexicon: lexicon, cache: &entryBySurface)
                 guard let entry, excludedEntryIDs.contains(entry.entryId) == false, isVocabulary(entry) else { continue }
                 countByEntry[entry.entryId, default: 0] += 1
@@ -83,6 +82,11 @@ nonisolated enum LearnNextRanking {
             }
         }
         return fillers
+    }
+
+    // Whether a segment's text can be vocabulary at all: it has letters, and isn't one lone kana.
+    static func isWordSurface(_ surface: String) -> Bool {
+        surface.contains(where: \.isLetter) && (ScriptClassifier.isKanaText(surface) == false || surface.count > 1)
     }
 
     // False for grammar words: an entry whose first sense is a particle, auxiliary or the copula.

@@ -37,9 +37,9 @@ struct MultipleChoiceView: View {
     // Finds wrong answers close in meaning to the word asked; without it they come from the pools alone.
     var lexicon: Lexicon? = nil
     @Environment(\.sharedLexicon) private var sharedLexicon
-    // When non-nil, opens directly into a scoped session over these words (Coverage drill-down).
+    // When non-nil, opens directly into a scoped session over these words (from the Learn page).
     var presetWords: [SavedWord]? = nil
-    // The question cap the Coverage launch sheet's count field settled on; nil means "use the
+    // The question cap the Learn page's launch sheet's count field settled on; nil means "use the
     // default".
     var presetQuestionCount: Int? = nil
 
@@ -50,7 +50,7 @@ struct MultipleChoiceView: View {
     @State private var questions: [MultipleChoiceQuestion] = []
     // Guards the preset auto-start so it fires exactly once.
     @State private var didAutoStartPreset: Bool = false
-    // True for the lifetime of a Coverage-launched sheet — see FlashcardsView's isPresetSession for
+    // True for the lifetime of a sheet launched from the Learn page — see FlashcardsView's isPresetSession for
     // why "End"/"Choose Different Cards"/"Restart" all need to behave differently here than they do
     // for a normal, home-screen-launched session.
     @State private var isPresetSession: Bool = false
@@ -67,6 +67,10 @@ struct MultipleChoiceView: View {
 
     @State private var sessionCorrect: Int = 0
     @State private var sessionWrong: Int = 0
+    // The words this session was built from, and which of them were answered wrong: the end screen
+    // offers those again.
+    @State private var sessionWords: [SavedWord] = []
+    @State private var missedIDs: Set<Int64> = []
 
     // Note / JLPT / scope / direction / count, persisted under this activity's own key prefix.
     @StateObject private var options = LearnActivityOptions(activity: .multipleChoice)
@@ -88,7 +92,7 @@ struct MultipleChoiceView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if wordsStore.words.isEmpty {
+                if wordsStore.words.isEmpty && isPresetSession == false {
                     emptySavedState
                 } else if sessionActive == false {
                     reviewHome
@@ -145,7 +149,6 @@ struct MultipleChoiceView: View {
                 didAutoStartPreset = true
                 isPresetSession = true
                 presetWordsSnapshot = presetWords
-                if let presetQuestionCount { options.count = presetQuestionCount }
                 startSession(with: presetWords)
             }
         }
@@ -194,10 +197,7 @@ struct MultipleChoiceView: View {
         guard selected == nil else { return }
         didReveal = true
         selected = question.correct
-        sessionWrong += 1
-        wordsStore.recordAgain(
-            for: question.id, direction: question.direction, hasKanjiForm: question.hasKanjiForm
-        )
+        record(question, isCorrect: false)
     }
 
     // One answer option. Before answering it's a neutral filled capsule; after answering the
@@ -297,49 +297,20 @@ struct MultipleChoiceView: View {
 
     // Shown after the last question is answered.
     private var sessionCompleteState: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "checkmark.seal.fill").font(.largeTitle)
-            Text("Quiz complete").font(.headline)
-
-            let total = sessionCorrect + sessionWrong
-            HStack(spacing: 16) {
-                Label("\(sessionCorrect) correct", systemImage: "checkmark.circle.fill")
-                Label("\(sessionWrong) wrong", systemImage: "xmark.circle")
+        let missed = sessionWords.filter { missedIDs.contains($0.canonicalEntryID) }
+        return QuizCompleteView(
+            correct: sessionCorrect,
+            wrong: sessionWrong,
+            missed: missed,
+            isPreset: isPresetSession,
+            onPracticeMissed: { startSession(with: missed) },
+            onRestart: {
+                if isPresetSession { startSession(with: presetWordsSnapshot) } else { startSessionFromHome() }
+            },
+            onDone: {
+                if isPresetSession { dismiss() } else { endSession() }
             }
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-
-            if total > 0 {
-                Text("This quiz: \(Int((Double(sessionCorrect) / Double(total) * 100).rounded()))%")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-
-            Button {
-                if isPresetSession {
-                    startSession(with: presetWordsSnapshot)
-                } else {
-                    startSessionFromHome()
-                }
-            } label: {
-                Label("Restart", systemImage: "arrow.clockwise")
-            }
-            .buttonStyle(.borderedProminent)
-
-            Button {
-                if isPresetSession {
-                    dismiss()
-                } else {
-                    endSession()
-                }
-            } label: {
-                Label(
-                    isPresetSession ? "Done" : "Choose Different Cards",
-                    systemImage: isPresetSession ? "checkmark.circle" : "slider.horizontal.3"
-                )
-            }
-            .buttonStyle(.bordered)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        )
     }
 
     // The shared start screen — identical for every activity.
@@ -368,8 +339,10 @@ struct MultipleChoiceView: View {
     }
 
     // Builds and activates a session over an explicit word set — shared by the home picker and by
-    // the Coverage screen's scoped launch.
+    // the Learn page's scoped launch.
     private func startSession(with words: [SavedWord]) {
+        sessionWords = words
+        missedIDs = []
         sessionActive = true
         isResolving = true
         sessionCorrect = 0
@@ -379,7 +352,9 @@ struct MultipleChoiceView: View {
         didReveal = false
         questions = []
         let selection = options.directions
-        let limit = options.count
+        // A preset session's length is the launch's own; it isn't written over the count the user set
+        // on this activity's start screen.
+        let limit = isPresetSession ? (presetQuestionCount ?? options.count) : options.count
         Task {
             async let itemsTask = LearnWordPool.resolveItems(for: words, dictionaryStore: dictionaryStore)
             async let dictionaryPoolTask = LearnWordPool.fetchDictionaryDistractorPool(dictionaryStore: dictionaryStore)
@@ -486,16 +461,7 @@ struct MultipleChoiceView: View {
     private func answer(_ option: String, correct: String) {
         guard selected == nil, didReveal == false else { return }
         selected = option
-        let id = questions[index].id
-        let direction = questions[index].direction
-        let hasKanjiForm = questions[index].hasKanjiForm
-        if option == correct {
-            sessionCorrect += 1
-            wordsStore.recordCorrect(for: id, direction: direction, hasKanjiForm: hasKanjiForm)
-        } else {
-            sessionWrong += 1
-            wordsStore.recordAgain(for: id, direction: direction, hasKanjiForm: hasKanjiForm)
-        }
+        record(questions[index], isCorrect: option == correct)
     }
 
     // Seconds the feedback stays up before auto-advancing: brief after a correct answer, longer
@@ -515,6 +481,22 @@ struct MultipleChoiceView: View {
         selected = nil
         didReveal = false
         index += 1
+    }
+
+    // Records one answer. A preset session can hold words the user hasn't saved; one is saved as its
+    // first answer comes in, since an unsaved word has nowhere to keep it.
+    private func record(_ question: MultipleChoiceQuestion, isCorrect: Bool) {
+        if isPresetSession, let card = sessionWords.first(where: { $0.canonicalEntryID == question.id }) {
+            wordsStore.saveForReview(card)
+        }
+        if isCorrect {
+            sessionCorrect += 1
+            wordsStore.recordCorrect(for: question.id, direction: question.direction, hasKanjiForm: question.hasKanjiForm)
+        } else {
+            sessionWrong += 1
+            missedIDs.insert(question.id)
+            wordsStore.recordAgain(for: question.id, direction: question.direction, hasKanjiForm: question.hasKanjiForm)
+        }
     }
 
     // Clears all session state, returning to the home screen.

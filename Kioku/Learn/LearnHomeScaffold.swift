@@ -31,7 +31,7 @@ struct LearnHomeForm<Content: View>: View {
 }
 
 // The standard "how long should this session be?" control for the Learn start screens and the
-// Coverage launch sheet. A menu of preset sizes rather than a text field: the values people
+// Learn page's launch sheet. A menu of preset sizes rather than a text field: the values people
 // actually pick are a short list, and the free-text version was a keypad-only field whose tap
 // target was the width of its own digits. 0 means "no limit" and shows as All.
 struct LearnCountPicker: View {
@@ -64,7 +64,7 @@ struct LearnCountPicker: View {
                         }
                     }
                 }
-                // A count restored from a previous build (or a Coverage launch) that isn't one of
+                // A count restored from a previous build (or a Learn page launch) that isn't one of
                 // the presets stays selectable rather than silently vanishing from its own menu.
                 if count > 0, Self.choices.contains(count) == false {
                     Divider()

@@ -9,9 +9,9 @@ struct FlashcardsView: View {
     var surfaceReadingData: SurfaceReadingDataMap = SurfaceReadingDataMap()
     var kanjiReadingFallback: KanjiReadingFallbackMap = KanjiReadingFallbackMap()
     // When non-nil, this view opens directly into a session over exactly these words (skipping the
-    // home pickers) — used by the Coverage screen to drill a specific level × stage word set.
+    // home pickers) — used by the Learn page to drill a specific level × stage word set.
     var presetWords: [SavedWord]? = nil
-    // The card cap the Coverage launch sheet's count field settled on; nil (rather than 0) means
+    // The card cap the Learn page's launch sheet's count field settled on; nil (rather than 0) means
     // "use the default", so a preset launch can still ask for "all" via 0 explicitly.
     var presetCardCount: Int? = nil
 
@@ -24,10 +24,10 @@ struct FlashcardsView: View {
     @State private var sessionSource: [SavedWord] = []
     // Ensures the preset session auto-starts only once, so ending it doesn't immediately restart.
     @State private var didAutoStartPreset: Bool = false
-    // True for the lifetime of a Coverage-launched sheet. Governs the toolbar close affordance and
+    // True for the lifetime of a sheet launched from the Learn page. Governs the toolbar close affordance and
     // what "End"/"Choose Different Cards" do: a preset session has no generic home screen to fall
     // back to (its scope came from a specific coverage cell, not the note/scope/level pickers
-    // below), so those actions dismiss the sheet back to Coverage instead of landing on the
+    // below), so those actions dismiss the sheet back to it instead of landing on the
     // unscoped, all-notes `reviewHome`.
     @State private var isPresetSession: Bool = false
     @State private var index: Int = 0
@@ -58,7 +58,7 @@ struct FlashcardsView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if wordsStore.words.isEmpty {
+                if wordsStore.words.isEmpty && isPresetSession == false {
                     emptySavedState
                 } else if session.isEmpty {
                     if sessionSource.isEmpty {
@@ -136,11 +136,10 @@ struct FlashcardsView: View {
         .preference(key: CardsPageDotsHiddenPreferenceKey.self, value: session.isEmpty == false)
         .preference(key: CardsStudySessionActivePreferenceKey.self, value: session.isEmpty == false)
         .onAppear {
-            // Preset launch (from Coverage): seed the pool with the handed-in words and start once.
+            // Preset launch (from the Learn page): seed the pool with the handed-in words and start once.
             if let presetWords, didAutoStartPreset == false {
                 didAutoStartPreset = true
                 isPresetSession = true
-                if let presetCardCount { options.count = presetCardCount }
                 sessionSource = presetWords
                 startSession()
             }
@@ -343,18 +342,21 @@ struct FlashcardsView: View {
         session.shuffle()
         // A positive count caps the deck (after the shuffle, so a capped session is a random
         // subset); 0 / blank means run every card in the selection.
-        if options.count > 0 { session = Array(session.prefix(options.count)) }
+        // A preset session's cap is the launch's own; it isn't written over the count set on the start screen.
+        let limit = isPresetSession ? (presetCardCount ?? options.count) : options.count
+        if limit > 0 { session = Array(session.prefix(limit)) }
         sessionTotalCount = session.count
         index = 0; showBack = false; dragOffset = .zero
     }
 
     // Records an "again", appends the card to the back of the queue, and advances. `direction` and
     // `hasKanjiForm` override the surface-heuristic resolution when a caller knows
-    // both more precisely — the Coverage-launched paths pass them.
+    // both more precisely — sessions from the Learn page pass them.
     private func again(direction overrideDirection: QuestionDirection? = nil, hasKanjiForm: Bool? = nil) {
         guard session.isEmpty == false else { return }
         sessionAgain += 1; reviewedCount += 1
         let w = session[index]
+        if isPresetSession { wordsStore.saveForReview(w) }
         wordsStore.recordAgain(
             for: w.canonicalEntryID,
             direction: overrideDirection ?? resolvedDirection(for: w),
@@ -371,6 +373,8 @@ struct FlashcardsView: View {
         guard session.isEmpty == false else { return }
         sessionCorrect += 1; reviewedCount += 1
         let w = session[index]
+        // A preset session can hold words the user hasn't saved; an answer needs a card to be kept on.
+        if isPresetSession { wordsStore.saveForReview(w) }
         wordsStore.recordCorrect(
             for: w.canonicalEntryID,
             direction: overrideDirection ?? resolvedDirection(for: w),

@@ -17,12 +17,12 @@ extension ReadView {
                     titleEdit.isShowingTitleAlert = true
                 }
 
-            // Title-row quick actions, in order: open the lyrics view, open the breakdown sheet
-            // and open a random note. The lyrics slot is leftmost because it morphs into the
+            // Title-row quick actions, in order: open the lyrics view, open the Learn page, open
+            // the breakdown sheet and open a random note. The lyrics slot is leftmost because it morphs into the
             // minimized "now playing" control (ReadView+MiniPlayer.swift) once playback has
             // started and the full lyrics view is dismissed — sharing lyricsMiniPlayerNamespace so
             // the button visibly grows into the play/pause + scrubber control in place. It grows
-            // into the Spacer to its left, so the breakdown and shuffle buttons stay put (the
+            // into the Spacer to its left, so the other buttons stay put (the
             // Spacer collapses first, and the scrubber itself is what yields if the row still
             // runs out of room).
             HStack {
@@ -45,6 +45,8 @@ extension ReadView {
                         .tourTarget(.readLyrics)
                         .matchedGeometryEffect(id: "lyricsControl", in: lyricsMiniPlayerNamespace)
                 }
+                titleLearnButton
+                    .tourTarget(.readLearn)
                 titleBreakdownButton
                     .tourTarget(.readBreakdown)
                 titleShuffleButton

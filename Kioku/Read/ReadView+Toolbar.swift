@@ -160,6 +160,18 @@ extension ReadView {
             .accessibilityAddTraits(.isButton)
     }
 
+    // Opens the note's Learn page. Waits for the dictionary, which the page reads the note's words from.
+    var titleLearnButton: some View {
+        let isEnabled = readResourcesReady && document.text.isEmpty == false && editModeScroll.isEditMode == false
+        return titleActionLabel(systemImage: "graduationcap", foreground: ReadToggleAppearance.foreground(isOn: isEnabled))
+            .contentShape(Capsule())
+            .onTapGesture { readSheets.isShowingLearnPage = true }
+            .allowsHitTesting(isEnabled)
+            .opacity(isEnabled ? 1 : 0.5)
+            .accessibilityLabel("Learn Words")
+            .accessibilityAddTraits(.isButton)
+    }
+
     // Shows how the note's current segmentation and readings differ from the default.
     func showChangesFromDefault() {
         Task {
