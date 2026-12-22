@@ -51,4 +51,28 @@ nonisolated enum CueTextReplacement {
         updated.checkpoints = kept.sorted { $0.charOffsetInCue < $1.charOffsetInCue }
         return updated
     }
+
+    // `cues` with each edit applied to the cue whose note line (`lineRanges`, one per cue) holds it,
+    // word timings kept. `edits` must run last-first so earlier offsets in a shared cue stay valid.
+    // nil when nothing in the cues changed.
+    static func applying(_ edits: [TextConversion], to cues: [SubtitleCue], lineRanges: [NSRange?]) -> [SubtitleCue]? {
+        var updated = cues
+        var changed = false
+        for edit in edits {
+            guard let i = lineRanges.firstIndex(where: { $0.map { NSLocationInRange(edit.range.location, $0) } == true }),
+                  i < updated.count, let lineRange = lineRanges[i] else { continue }
+            let cueText = updated[i].text as NSString
+            // The cue normally matches its note line character for character; if it doesn't, fall
+            // back to the edited text wherever it appears in the cue.
+            var local = NSRange(location: edit.range.location - lineRange.location, length: edit.range.length)
+            if NSMaxRange(local) > cueText.length || cueText.substring(with: local) != edit.original {
+                local = cueText.range(of: edit.original)
+            }
+            guard local.location != NSNotFound,
+                  let cue = replacing(local, with: edit.replacement, in: updated[i]) else { continue }
+            updated[i] = cue
+            changed = true
+        }
+        return changed ? updated : nil
+    }
 }
