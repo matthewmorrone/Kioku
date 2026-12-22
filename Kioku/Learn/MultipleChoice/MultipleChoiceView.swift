@@ -153,6 +153,8 @@ struct MultipleChoiceView: View {
             VStack(spacing: 8) {
                 Text(question.prompt)
                     .font(.largeTitle.weight(.bold))
+                    // Keeps a long prompt clear of the Show Answer eye.
+                    .padding(.horizontal, 36)
                 // The reading joins the prompt for a card's second question. Its line is there from the
                 // first one, so the options below don't move.
                 if question.shown != nil || continuesCard {
@@ -163,6 +165,21 @@ struct MultipleChoiceView: View {
             }
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
+            .overlay(alignment: .topTrailing) {
+                // Every other activity offers a way past a question you can't answer; without this the
+                // only exit here is a deliberate wrong guess, which reads as a worse answer than
+                // admitting you don't know. Kept on the prompt line, away from Next, so a second tap
+                // can't skip the answer it just showed.
+                if selected == nil {
+                    Button { reveal(question: question) } label: {
+                        Image(systemName: "eye")
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Show Answer")
+                }
+            }
 
             VStack(spacing: 12) {
                 ForEach(question.options, id: \.self) { option in
@@ -234,28 +251,18 @@ struct MultipleChoiceView: View {
         return nil
     }
 
-    // The one action button directly below the options: "Show Answer" before answering,
-    // "Next"/"Finish" after — the same slot in both states (not two separately-positioned views)
-    // so nothing on screen shifts the moment the question is answered.
-    @ViewBuilder
+    // "Next"/"Finish" directly below the options. Invisible until the question is answered, but its
+    // space is always there, so nothing on screen shifts when it appears.
     private var nextControl: some View {
-        if selected != nil {
-            Button { advance() } label: {
-                Label(index + 1 >= questions.count ? "Finish" : "Next",
-                      systemImage: "arrow.right.circle.fill")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-        } else {
-            // Every other activity offers a way past a question you can't answer; without this the
-            // only exit here is a deliberate wrong guess, which reads as a worse answer than
-            // admitting you don't know.
-            Button { reveal(question: questions[index]) } label: {
-                Label("Show Answer", systemImage: "eye")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
+        Button { advance() } label: {
+            Label(index + 1 >= questions.count ? "Finish" : "Next",
+                  systemImage: "arrow.right.circle.fill")
+                .frame(maxWidth: .infinity)
         }
+        .buttonStyle(.borderedProminent)
+        .opacity(selected == nil ? 0 : 1)
+        .allowsHitTesting(selected != nil)
+        .accessibilityHidden(selected == nil)
     }
 
     // Shown while the dictionary lookups that build the question pool are in flight.
