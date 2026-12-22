@@ -331,7 +331,7 @@ struct SettingsView: View {
                 )
 
                 Section {
-                    // Clears the tours' seen flags; each tab's tour then shows on its next visit.
+                    // Clears the tours' seen flags; each screen's tour then shows on its next visit.
                     HStack {
                         Button {
                             TourCoordinator.shared.resetAll()

@@ -152,10 +152,10 @@ struct ContentView: View {
         .themedTint()
         // First-visit tours sit above every tab (and the tab bar) so the dimming covers the whole
         // window; each tab's tour starts the first time that tab is shown.
-        .overlay { TourOverlay() }
+        .overlay { TourOverlay(tours: TourID.tabTours) }
         .onChange(of: selectedTab) { _, tab in
             TourCoordinator.shared.cancelPendingStart()
-            TourCoordinator.shared.startIfUnseen(tab)
+            if let tour = TourID(tab: tab) { TourCoordinator.shared.startIfUnseen(tour) }
         }
         // Re-apply or reset the nav/tab bar chrome the moment the toggle flips. Bars already on
         // screen refresh on the next navigation; the rest of the theme updates live.
@@ -185,7 +185,7 @@ struct ContentView: View {
             if WordPageTour.isRequested { selectedTab = .words }
             #endif
             syncSpotlight()
-            TourCoordinator.shared.startIfUnseen(selectedTab)
+            if let tour = TourID(tab: selectedTab) { TourCoordinator.shared.startIfUnseen(tour) }
             // A Siri launch can raise the request before this view exists to observe the change.
             playRandomAudioNoteIfRequested()
             loadReadResourcesIfNeeded()

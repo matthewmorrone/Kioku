@@ -24,6 +24,8 @@ struct CoverageLevelsCard: View {
                     Divider().padding(.leading, 14)
                 }
                 levelRow(level)
+                    // One row stands for them all: the whole card can run past the screen's edge.
+                    .tourTarget(index == 0 ? .noteLearnLevels : nil)
             }
         }
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))

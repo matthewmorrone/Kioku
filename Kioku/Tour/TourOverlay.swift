@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Renders the first-visit tour over the whole app window: the screen dimmed except for a rounded
+// Renders the first-visit tour over the screen it is attached to: the screen dimmed except for a rounded
 // cutout around the current target, ringed in the accent color, and an accent-filled callout card (title
 // and close ✕, message, step count, back/next arrows) with
 // an arrow pointing at the cutout. The card goes below the target when there's more room
@@ -8,6 +8,10 @@ import SwiftUI
 // inside its lower edge, with no arrow. Tapping the card or the dimmed area advances; the last
 // tap ends the tour.
 struct TourOverlay: View {
+    // The tours this overlay draws. A sheet covers the app's own overlay, so a toured sheet has another
+    // over itself, and each leaves the other's tours alone.
+    let tours: Set<TourID>
+
     @ObservedObject private var coordinator = TourCoordinator.shared
 
     private let cutoutPadding: CGFloat = 6
@@ -19,7 +23,8 @@ struct TourOverlay: View {
 
     var body: some View {
         GeometryReader { proxy in
-            if let step = coordinator.currentStep, let targetFrame = coordinator.currentTargetFrame {
+            if let tour = coordinator.activeTour, tours.contains(tour),
+               let step = coordinator.currentStep, let targetFrame = coordinator.currentTargetFrame {
                 let origin = proxy.frame(in: .global).origin
                 let cutout = targetFrame
                     .offsetBy(dx: -origin.x, dy: -origin.y)

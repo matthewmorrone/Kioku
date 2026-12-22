@@ -1,7 +1,7 @@
 import Foundation
 
 // Names every on-screen control a first-visit tour can point at. Views tag themselves with
-// `.tourTarget(_:)`; TourCatalog refers to the same cases when it lists each tab's steps.
+// `.tourTarget(_:)`; TourCatalog refers to the same cases when it lists each tour's steps.
 enum TourTargetID: String, Hashable {
     case readText
     case readBreakdown
@@ -18,6 +18,9 @@ enum TourTargetID: String, Hashable {
     case wordsSearch
     case wordsFilter
     case learnPages
+    case noteLearnProgress
+    case noteLearnNextStep
+    case noteLearnLevels
 }
 
 // One callout in a tour: the control it points at and what it says about it.

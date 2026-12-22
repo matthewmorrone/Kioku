@@ -3,8 +3,8 @@ import SwiftUI
 // Renders the Learn page for one note, a sheet over the Read tab: where the user stands with the note's
 // words and the one thing to do next, sorting the words they haven't decided on, then studying the
 // ones they don't know a few at a time.
-// Major sections: progress card (count, bar, legend, next-step button), JLPT breakdown card, and the
-// sorting pass, which takes over the page while it runs.
+// Major sections: progress card (count, bar, legend, next-step button), JLPT breakdown card, the sorting
+// pass, which takes over the page while it runs, and the page's first-visit tour over it all.
 struct NoteLearnView: View {
     let note: Note
     let dictionaryStore: DictionaryStore?
@@ -55,7 +55,10 @@ struct NoteLearnView: View {
             let loaded = await loadWords()
             guard Task.isCancelled == false else { return }
             words = loaded
+            if loaded.isEmpty == false { TourCoordinator.shared.startIfUnseen(.noteLearn) }
         }
+        .overlay { TourOverlay(tours: [.noteLearn]) }
+        .onDisappear { TourCoordinator.shared.screenClosed(.noteLearn) }
         .sheet(item: $pendingSelection) { selection in
             CoverageStudyLaunchSheet(
                 selection: selection,
@@ -100,14 +103,17 @@ struct NoteLearnView: View {
     // How many of the note's words are known, and the next step as the page's one filled button.
     private func progressCard(_ progress: NoteLearnProgress, words: [NoteWord]) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("\(progress.known.count) of \(progress.total) words known")
-                .font(.title3.weight(.semibold))
-            progressBar(progress)
-            HStack(spacing: 14) {
-                legend("Known", count: progress.known.count, color: knownColor)
-                legend("To Learn", count: progress.toLearn.count, color: toLearnColor)
-                legend("Not Sorted", count: progress.unsorted.count, color: unsortedColor)
+            VStack(alignment: .leading, spacing: 14) {
+                Text("\(progress.known.count) of \(progress.total) words known")
+                    .font(.title3.weight(.semibold))
+                progressBar(progress)
+                HStack(spacing: 14) {
+                    legend("Known", count: progress.known.count, color: knownColor)
+                    legend("To Learn", count: progress.toLearn.count, color: toLearnColor)
+                    legend("Not Sorted", count: progress.unsorted.count, color: unsortedColor)
+                }
             }
+            .tourTarget(.noteLearnProgress)
             nextStepButtons(progress)
             Button("Study All Words") {
                 pendingSelection = CoverageStudySelection(title: "All words", words: words.map(studyCard))
@@ -133,6 +139,7 @@ struct NoteLearnView: View {
                 stepLabel("Sort \(wordCount(progress.unsorted.count))", systemImage: "rectangle.stack")
             }
             .buttonStyle(.borderedProminent)
+            .tourTarget(.noteLearnNextStep)
             if batch.isEmpty == false {
                 Button { study(batch, mode: .multipleChoice) } label: {
                     stepLabel("Quiz \(wordCount(batch.count))", systemImage: CoverageStudyMode.multipleChoice.systemImage)
@@ -144,6 +151,7 @@ struct NoteLearnView: View {
                 stepLabel("Quiz \(wordCount(batch.count))", systemImage: CoverageStudyMode.multipleChoice.systemImage)
             }
             .buttonStyle(.borderedProminent)
+            .tourTarget(.noteLearnNextStep)
             Button { study(batch, mode: .flashcards) } label: {
                 stepLabel("Flashcards", systemImage: CoverageStudyMode.flashcards.systemImage)
             }
