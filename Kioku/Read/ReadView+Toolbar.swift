@@ -450,6 +450,18 @@ extension ReadView {
             ) {
                 startCleanup()
             }
+
+            #if DEBUG
+            displayOptionRow(
+                title: "Debug",
+                systemImage: "ladybug",
+                isEnabled: false,
+                isActionDisabled: document.text.isEmpty,
+                info: "Regex search and replace, and readings in parentheses turned into furigana."
+            ) {
+                openNoteTools()
+            }
+            #endif
         }
         .padding(12)
         .frame(width: 270)

@@ -75,6 +75,8 @@ extension ReadView {
         for location in Self.furiganaLocations(inside: [range], lengthByLocation: document.furiganaLengthBySegmentLocation) {
             if let reading = document.furiganaBySegmentLocation[location] {
                 document.pinnedFuriganaReadingByLocation[location] = reading
+                // A leftover synthesized marker here would let the next recompute replace the pin.
+                document.synthesizedFuriganaLocations.remove(location)
             }
         }
     }

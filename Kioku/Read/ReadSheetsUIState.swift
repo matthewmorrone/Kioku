@@ -28,6 +28,8 @@ final class ReadSheetsUIState {
     var isShowingTextConversion = false
     var textConversionProposals: [TextConversion] = []
     var textConversionSourceText = ""
+    // The debug menu (NoteToolsView), opened from the display-options popover in debug builds.
+    var isShowingNoteTools = false
     // Learn Spelling form, opened from the lookup sheet for the word that has no entry.
     var isShowingLearnSpelling = false
     var learnSpellingSurface = ""

@@ -477,6 +477,33 @@ final class NotesStoreFolderTests: XCTestCase {
         XCTAssertEqual(reopened.notes.first?.folderID, folder.id)
     }
 
+    // Text edits to stored notes keep each note's untouched segments, readings and song timings, reach
+    // disk, and skip a note whose text no longer matches.
+    func testTextEditsKeepSegmentsAndCues() throws {
+        let store = NotesStore(fileManager: fileManager)
+        let audioStore = NotesAudioStore(audioDirectory: testRoot)
+        let attachmentID = UUID()
+        let reading = FuriganaAnnotation(start: 0, end: 1, reading: "はる")
+        let song = Note(
+            title: "song",
+            content: "春の夢",
+            segments: [SegmentRange(surface: "春", furigana: [reading], readingPinned: true), SegmentRange(surface: "の"), SegmentRange(surface: "夢")],
+            audioAttachmentID: attachmentID
+        )
+        let changed = Note(title: "changed", content: "秋の空")
+        store.replaceAll(with: [song, changed])
+        try audioStore.saveCues([SubtitleCue(index: 1, startMs: 0, endMs: 1000, text: "春の夢")], attachmentID: attachmentID)
+
+        let edit = TextConversion(range: NSRange(location: 2, length: 1), original: "夢", replacement: "風", source: .regex)
+        XCTAssertEqual(store.applyTextEdits([song.id: [edit], changed.id: [edit]], audioStore: audioStore), 1)
+
+        let reopened = NotesStore(fileManager: fileManager)
+        XCTAssertEqual(reopened.notes.map(\.content), ["春の風", "秋の空"])
+        XCTAssertEqual(reopened.notes.first?.segments?.first, song.segments?.first)
+        XCTAssertEqual(reopened.notes.first?.segments?.last, SegmentRange(surface: "風", needsSegmentation: true))
+        XCTAssertEqual(audioStore.loadCues(for: attachmentID).map(\.text), ["春の風"])
+    }
+
     // A note JSON written before folders existed decodes with no folder.
     func testLegacyNoteDecodesWithoutFolder() throws {
         let note = Note(title: "old")

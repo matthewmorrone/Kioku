@@ -148,8 +148,10 @@ extension ReadView {
                     document.lastLoadedTextSnapshot = nil
                     return
                 }
-                // The saved alignment's copy of the edited line follows the edit.
-                syncCueText(from: oldText, to: newText)
+                // The saved alignment's copy of the edited line follows the edit, unless replaceNoteText
+                // made the edit and already gave it to the cues.
+                if document.cueSyncedText != newText { syncCueText(from: oldText, to: newText) }
+                document.cueSyncedText = nil
                 // Re-resolves cue highlight ranges only when the line count changes, since cue-to-line
                 // mapping is stable for in-line edits but shifts whenever lines are added or removed.
                 if audioPlayback.audioAttachmentCues.isEmpty == false {
@@ -523,6 +525,10 @@ extension ReadView {
                 onCancel: { readSheets.isShowingTextConversion = false }
             )
             .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $readSheets.isShowingNoteTools) {
+            noteToolsSheet
+                .presentationDetents([.medium, .large])
         }
         .sheet(item: $readSheets.wordDetail, onDismiss: reopenLookupAfterWordDetail) { target in
             WordDetailView(

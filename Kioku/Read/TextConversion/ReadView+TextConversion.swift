@@ -51,21 +51,21 @@ extension ReadView {
         replaceNoteText(accepted)
     }
 
-    // Writes replacements into the note text (Cleanup's proposals, a Breakdown typo fix), last first
-    // so earlier ranges stay valid. Segments are reconciled one replacement at a time, so user
-    // splits, merges and readings survive everywhere except the replaced words themselves, and the
-    // song's timed lyrics take the same edits.
+    // Writes replacements into the note text (Cleanup's proposals, a Breakdown typo fix, the debug
+    // tools' edits). Segments are reconciled one replacement at a time (NoteTextEdit), so user splits,
+    // merges and readings survive everywhere except the replaced words themselves, and the song's
+    // timed lyrics take the same edits.
     func replaceNoteText(_ replacements: [TextConversion]) {
-        let accepted = replacements.sorted { $0.range.location > $1.range.location }
+        let accepted = NoteTextEdit.lastFirst(replacements)
         guard accepted.isEmpty == false else { return }
 
-        let updatedCues = convertedCues(for: accepted)
-        var text = document.text
-        var segments = document.segments
-        for proposal in accepted {
-            text = (text as NSString).replacingCharacters(in: proposal.range, with: proposal.replacement)
-            if let current = segments { segments = reconcileSegments(current, to: text) }
-        }
+        // The attached song's cues take the same edits; nil when there are none or none changed.
+        let updatedCues = CueTextReplacement.applying(
+            accepted,
+            to: audioPlayback.audioAttachmentCues,
+            lineRanges: audioPlayback.audioAttachmentHighlightRanges
+        )
+        let (text, segments) = NoteTextEdit.applying(accepted, to: document.text, segments: document.segments)
 
         document.segmentationRefreshTask?.cancel()
         document.segmentationRefreshTask = nil
@@ -78,11 +78,11 @@ extension ReadView {
         segmentSelection.selectedHighlightRangeOverride = nil
         segmentSelection.selectedBounds = nil
         document.segments = segments
-        let restored = segments.map(furiganaFromSegmentRanges) ?? (byLocation: [:], lengthByLocation: [:])
-        document.furiganaBySegmentLocation = restored.byLocation
-        document.furiganaLengthBySegmentLocation = restored.lengthByLocation
-        document.chosenEntryIDBySegmentLocation = segments.map(chosenEntryIDsFromSegmentRanges) ?? [:]
-        document.pinnedFuriganaReadingByLocation = segments.map(pinnedFuriganaFromSegmentRanges) ?? [:]
+        // Every location after an edit moved, so markers kept from before it would point at other words.
+        document.synthesizedFuriganaLocations = []
+        restoreReadingMaps(from: segments)
+        // The cues get this edit below; the text's change handler must not apply it to them again.
+        document.cueSyncedText = text
         document.text = text
         // The song's saved alignment carries its own copy of each line; it gets the same edit, and
         // the cue ranges are re-resolved because the note text just changed length.
@@ -104,29 +104,13 @@ extension ReadView {
         }
     }
 
-    // The attached song's cues with each accepted proposal applied to the cue whose note line holds
-    // it, word timings kept (CueTextReplacement). `proposals` must run last-first so earlier offsets
-    // in a shared cue stay valid. nil when the note has no cues or nothing in them changed.
-    private func convertedCues(for proposals: [TextConversion]) -> [SubtitleCue]? {
-        var cues = audioPlayback.audioAttachmentCues
-        let ranges = audioPlayback.audioAttachmentHighlightRanges
-        guard cues.isEmpty == false else { return nil }
-        var changed = false
-        for proposal in proposals {
-            guard let i = ranges.firstIndex(where: { $0.map { NSLocationInRange(proposal.range.location, $0) } == true }),
-                  i < cues.count, let lineRange = ranges[i] else { continue }
-            let cueText = cues[i].text as NSString
-            // The cue normally matches its note line character for character; if it doesn't, fall
-            // back to the English wherever it appears in the cue.
-            var local = NSRange(location: proposal.range.location - lineRange.location, length: proposal.range.length)
-            if NSMaxRange(local) > cueText.length || cueText.substring(with: local) != proposal.original {
-                local = cueText.range(of: proposal.original)
-            }
-            guard local.location != NSNotFound,
-                  let updated = CueTextReplacement.replacing(local, with: proposal.replacement, in: cues[i]) else { continue }
-            cues[i] = updated
-            changed = true
-        }
-        return changed ? cues : nil
+    // Rebuilds the furigana, word-pick and pinned-reading maps from `segments`, whose offsets already
+    // match the edited text; empty maps when there are none.
+    func restoreReadingMaps(from segments: [SegmentRange]?) {
+        let restored = segments.map(furiganaFromSegmentRanges) ?? (byLocation: [:], lengthByLocation: [:])
+        document.furiganaBySegmentLocation = restored.byLocation
+        document.furiganaLengthBySegmentLocation = restored.lengthByLocation
+        document.chosenEntryIDBySegmentLocation = segments.map(chosenEntryIDsFromSegmentRanges) ?? [:]
+        document.pinnedFuriganaReadingByLocation = segments.map(pinnedFuriganaFromSegmentRanges) ?? [:]
     }
 }

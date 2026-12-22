@@ -16,6 +16,11 @@ final class ReadDocumentState {
     // refreshSegmentationRanges right after the explicit one in the load path.
     var lastLoadedTextSnapshot: String?
 
+    // The text replaceNoteText just wrote, whose edits the song's cues already have. The text's change
+    // handler skips its own cue edit for it: applied twice, a second copy of the edited text on the
+    // same line would be edited in the cue but not in the note.
+    var cueSyncedText: String?
+
     var segments: [SegmentRange]?
     var segmentLatticeEdges: [LatticeEdge] = []
     var segmentEdges: [LatticeEdge] = []
