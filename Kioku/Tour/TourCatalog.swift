@@ -1,15 +1,12 @@
 import Foundation
 
-// The steps of each tab's first-visit tour, in the order they're shown, and the per-tab "seen"
+// The steps of each first-visit tour, in the order they're shown, and the per-tour "seen"
 // flags. Steps run from what everyone uses on day one to the rarer, more advanced controls, not
 // in screen order.
 enum TourCatalog {
-    // Tabs that have a tour; Settings has none, so it carries no seen flag either.
-    static let touredTabs: [ContentTab] = [.read, .notes, .words, .learn]
-
-    // The steps for a tab's tour; empty for a tab without one.
-    static func steps(for tab: ContentTab) -> [TourStep] {
-        switch tab {
+    // The steps of a tour.
+    static func steps(for tour: TourID) -> [TourStep] {
+        switch tour {
         case .read:
             return [
                 TourStep(target: .readText, title: "Tap a Word",
@@ -52,13 +49,20 @@ enum TourCatalog {
                 TourStep(target: .learnPages, title: "Study Modes",
                          message: "Swipe left or right to switch between flashcards, multiple choice, matching, fill in the blank, cloze and the kana chart."),
             ]
-        case .settings:
-            return []
+        case .noteLearn:
+            return [
+                TourStep(target: .noteLearnProgress, title: "Your Progress",
+                         message: "How many of this note's words you know, still have to learn, and haven't sorted yet."),
+                TourStep(target: .noteLearnNextStep, title: "Next Step",
+                         message: "Start here. First you sort the words, marking each Know or Don't Know. Then this button quizzes you on the ones you don't know, up to \(NoteLearnProgress.batchSize) at a time."),
+                TourStep(target: .noteLearnLevels, title: "JLPT Levels",
+                         message: "The same words by level. Tap a count to study just those, or the level to see its words."),
+            ]
         }
     }
 
-    // UserDefaults key recording that a tab's tour has been shown.
-    static func seenKey(for tab: ContentTab) -> String {
-        "kioku.tour.seen.\(tab)"
+    // UserDefaults key recording that a tour has been shown.
+    static func seenKey(for tour: TourID) -> String {
+        "kioku.tour.seen.\(tour)"
     }
 }
