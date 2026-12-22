@@ -82,4 +82,26 @@ final class WordsStoreSortingTests: XCTestCase {
         answerRecognition(store, 1)
         XCTAssertEqual(store.masteryStage(for: 1), .learned)
     }
+
+    // The two cards take a word to Mastered in four answers, each counted once however many kinds of
+    // question it covers.
+    func testTwoCardsMasterAWord() {
+        let store = makeStore()
+        store.markSorted(SavedWord(canonicalEntryID: 1, surface: "星"), as: .notLearned)
+        // Answers the word's next card right, returning how many questions it had.
+        func answerNextCard() -> Int {
+            let steps = StudyCardPlan.steps(
+                seed: 1, selection: .all, hasKanjiForm: true,
+                directionStats: store.stats[1]?.directionStats ?? [:],
+                learnedBar: LearnedSettings.defaultLearnedDirections
+            )
+            for step in steps { store.recordCorrect(for: 1, directions: step.credits, hasKanjiForm: true) }
+            return steps.count
+        }
+        XCTAssertEqual(answerNextCard(), 2)
+        XCTAssertEqual(store.masteryStage(for: 1), .learned)
+        XCTAssertEqual(answerNextCard(), 2)
+        XCTAssertEqual(store.masteryStage(for: 1), .mastered)
+        XCTAssertEqual(store.stats[1]?.correct, 4)
+    }
 }

@@ -1,35 +1,9 @@
 import SwiftUI
 
-// One assembled question: a prompt, the shuffled options (including the correct one), and which
-// option is correct. Options are plain strings so comparison and feedback colouring are trivial.
-struct MultipleChoiceQuestion: Identifiable {
-    let id: Int64
-    let prompt: String
-    let options: [String]
-    let correct: String
-    // Which of the 6 directions this question exercises, so answering it feeds that direction's
-    // own evidence in WordsStore (see QuestionDirection).
-    let direction: QuestionDirection
-    // Carried from the source item so answering can tell WordsStore which promotion bar applies.
-    let hasKanjiForm: Bool
-    // Which side of the word the options are written on, and every answer that would have been
-    // accepted — both needed by the on-device refinement pass, which has to know what kind of
-    // option it's writing and must never offer a second correct one.
-    let answerField: StudyField
-    let acceptedAnswers: [String]
-    // The wider set of pool options this question's distractors were drawn from, kept so the
-    // model can re-pick from the same shortlist rather than being handed only the heuristic's
-    // three. Capped: the on-device context window is small and a long list degrades its answer.
-    let candidatePool: [String]
-
-    // The wrong answers currently on offer — what a refinement pass replaces, and what it falls
-    // back to when the model returns too few usable options.
-    var distractors: [String] { options.filter { $0 != correct } }
-}
-
 // Renders the multiple-choice study mode: home configuration, active quiz, and summary.
 // Modeled on FlashcardsView (same scope/note pickers, same WordsStore grading) but objective:
 // a tap is unambiguously right or wrong, so it grades automatically instead of self-assessment.
+// Each word is one card of up to two questions (StudyCardPlan): its reading, then the far side.
 // Major sections: toolbar, question header, prompt + option buttons, review home form, summary.
 struct MultipleChoiceView: View {
     let dictionaryStore: DictionaryStore?
@@ -42,6 +16,9 @@ struct MultipleChoiceView: View {
     // The question cap the Learn page's launch sheet's count field settled on; nil means "use the
     // default".
     var presetQuestionCount: Int? = nil
+    // The words the next round would cover, for a session that is one round of many; asked at the end,
+    // once this round's answers are in. Nil offers Restart instead.
+    var nextWords: (@MainActor () -> [SavedWord])? = nil
 
     @EnvironmentObject private var wordsStore: WordsStore
     @EnvironmentObject private var notesStore: NotesStore
@@ -79,12 +56,6 @@ struct MultipleChoiceView: View {
     // LearnedSettings; toggled in Settings → Learning. See StudyWordPool.
     @AppStorage(LearnedSettings.excludeLearnedKey) private var excludeLearned = LearnedSettings.defaultExcludeLearned
 
-    // Number of answer choices presented per question (correct + up to three distractors).
-    private let optionCount = 4
-    // How many pool candidates the on-device refinement pass is shown per question. Enough to give
-    // it a real choice, short enough that the small context window doesn't blunt its judgement.
-    private static let refinementCandidateCount = 10
-
     // The in-flight refinement pass, cancelled when the session ends so it can't outlive the quiz
     // it was improving.
     @State private var refinementTask: Task<Void, Never>?
@@ -117,7 +88,9 @@ struct MultipleChoiceView: View {
             .task(id: autoAdvanceKey) {
                 guard autoAdvanceKey >= 0 else { return }
                 let wasCorrect = selected == questions[index].correct && didReveal == false
-                let delay = wasCorrect ? Self.autoAdvanceCorrectDelay : Self.autoAdvanceMissDelay
+                let delay = wasCorrect
+                    ? (continuesCard ? Self.autoAdvanceStepDelay : Self.autoAdvanceCorrectDelay)
+                    : Self.autoAdvanceMissDelay
                 try? await Task.sleep(for: .seconds(delay))
                 guard Task.isCancelled == false else { return }
                 advance()
@@ -154,10 +127,11 @@ struct MultipleChoiceView: View {
         }
     }
 
-    // Shows question position and running correct/wrong tallies.
+    // Shows which word the quiz is on and running correct/wrong tallies. Counts words, not questions:
+    // a card's two questions are one word.
     private var sessionHeader: some View {
         HStack {
-            Text("\(min(index + 1, questions.count)) / \(questions.count)")
+            Text("\(Set(questions.prefix(index + 1).map(\.entryID)).count) / \(Set(questions.map(\.entryID)).count)")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Spacer()
@@ -176,10 +150,19 @@ struct MultipleChoiceView: View {
     private var questionCard: some View {
         let question = questions[index]
         return VStack(spacing: 24) {
-            Text(question.prompt)
-                .font(.largeTitle.weight(.bold))
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
+            VStack(spacing: 8) {
+                Text(question.prompt)
+                    .font(.largeTitle.weight(.bold))
+                // The reading joins the prompt for a card's second question. Its line is there from the
+                // first one, so the options below don't move.
+                if question.shown != nil || continuesCard {
+                    Text(question.shown ?? " ")
+                        .font(.title2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
 
             VStack(spacing: 12) {
                 ForEach(question.options, id: \.self) { option in
@@ -298,6 +281,7 @@ struct MultipleChoiceView: View {
     // Shown after the last question is answered.
     private var sessionCompleteState: some View {
         let missed = sessionWords.filter { missedIDs.contains($0.canonicalEntryID) }
+        let next = nextWords?()
         return QuizCompleteView(
             correct: sessionCorrect,
             wrong: sessionWrong,
@@ -309,7 +293,9 @@ struct MultipleChoiceView: View {
             },
             onDone: {
                 if isPresetSession { dismiss() } else { endSession() }
-            }
+            },
+            nextCount: next?.count,
+            onNext: { startSession(with: next ?? []) }
         )
     }
 
@@ -351,7 +337,9 @@ struct MultipleChoiceView: View {
         selected = nil
         didReveal = false
         questions = []
-        let selection = options.directions
+        // A session over handed-in words covers whatever each still needs; only sessions started here
+        // follow this activity's own direction picker.
+        let selection = isPresetSession ? .all : options.directions
         // A preset session's length is the launch's own; it isn't written over the count the user set
         // on this activity's start screen.
         let limit = isPresetSession ? (presetQuestionCount ?? options.count) : options.count
@@ -360,9 +348,12 @@ struct MultipleChoiceView: View {
             async let dictionaryPoolTask = LearnWordPool.fetchDictionaryDistractorPool(dictionaryStore: dictionaryStore)
             let items = await itemsTask
             let dictionaryDistractorPool = await dictionaryPoolTask
-            let built = buildQuestions(from: items, selection: selection, dictionaryDistractorPool: dictionaryDistractorPool)
-            // A positive limit caps the quiz; 0 (or blank field) means quiz everything.
-            questions = limit > 0 ? Array(built.prefix(limit)) : built
+            let cards = MultipleChoiceQuestionBuilder(
+                lexicon: lexicon ?? sharedLexicon,
+                directionStats: { wordsStore.stats[$0]?.directionStats ?? [:] }
+            ).cards(from: items, selection: selection, dictionaryDistractorPool: dictionaryDistractorPool)
+            // A positive limit caps the quiz's words; 0 (or blank field) means quiz everything.
+            questions = Array((limit > 0 ? Array(cards.prefix(limit)) : cards).joined())
             // Question 1 is refined here, before the quiz is shown, rather than by the background
             // loop below (which never touches whichever question is currently on screen) — without
             // this the very first question of every quiz would always ship with the plain
@@ -436,24 +427,14 @@ struct MultipleChoiceView: View {
         let question = questions[position]
         var wrong: [String] = []
         for candidate in refinement.chosen + refinement.invented + question.distractors {
-            guard wrong.count < optionCount - 1 else { break }
+            guard wrong.count < MultipleChoiceQuestionBuilder.optionCount - 1 else { break }
             guard candidate != question.correct, wrong.contains(candidate) == false else { continue }
             wrong.append(candidate)
         }
         guard wrong.isEmpty == false, Set(wrong) != Set(question.distractors) else { return }
         var options = wrong + [question.correct]
         options.shuffle()
-        questions[position] = MultipleChoiceQuestion(
-            id: question.id,
-            prompt: question.prompt,
-            options: options,
-            correct: question.correct,
-            direction: question.direction,
-            hasKanjiForm: question.hasKanjiForm,
-            answerField: question.answerField,
-            acceptedAnswers: question.acceptedAnswers,
-            candidatePool: question.candidatePool
-        )
+        questions[position].options = options
     }
 
     // Records the answer against WordsStore (correct feeds SRS, wrong marks for relearn) and
@@ -464,8 +445,14 @@ struct MultipleChoiceView: View {
         record(questions[index], isCorrect: option == correct)
     }
 
-    // Seconds the feedback stays up before auto-advancing: brief after a correct answer, longer
-    // after a miss or "Show Answer" so the correct option can actually be read.
+    // Whether the question after this one belongs to the same card.
+    private var continuesCard: Bool {
+        questions.indices.contains(index + 1) && questions[index + 1].entryID == questions[index].entryID
+    }
+
+    // Seconds the feedback stays up before auto-advancing: briefest within a card, brief after a
+    // correct answer, longer after a miss or "Show Answer" so the correct option can actually be read.
+    private static let autoAdvanceStepDelay: Double = 0.5
     private static let autoAdvanceCorrectDelay: Double = 1
     private static let autoAdvanceMissDelay: Double = 2.5
 
@@ -486,16 +473,16 @@ struct MultipleChoiceView: View {
     // Records one answer. A preset session can hold words the user hasn't saved; one is saved as its
     // first answer comes in, since an unsaved word has nowhere to keep it.
     private func record(_ question: MultipleChoiceQuestion, isCorrect: Bool) {
-        if isPresetSession, let card = sessionWords.first(where: { $0.canonicalEntryID == question.id }) {
+        if isPresetSession, let card = sessionWords.first(where: { $0.canonicalEntryID == question.entryID }) {
             wordsStore.saveForReview(card)
         }
         if isCorrect {
             sessionCorrect += 1
-            wordsStore.recordCorrect(for: question.id, direction: question.direction, hasKanjiForm: question.hasKanjiForm)
+            wordsStore.recordCorrect(for: question.entryID, directions: question.credits, hasKanjiForm: question.hasKanjiForm)
         } else {
             sessionWrong += 1
-            missedIDs.insert(question.id)
-            wordsStore.recordAgain(for: question.id, direction: question.direction, hasKanjiForm: question.hasKanjiForm)
+            missedIDs.insert(question.entryID)
+            wordsStore.recordAgain(for: question.entryID, directions: question.credits, hasKanjiForm: question.hasKanjiForm)
         }
     }
 
@@ -511,139 +498,5 @@ struct MultipleChoiceView: View {
         didReveal = false
         sessionCorrect = 0
         sessionWrong = 0
-    }
-
-    // This word's near misses (Lexicon.nearMissEntries) written in the field the question answers in.
-    private func nearMissCandidates(for item: StudyItem, field: StudyField) -> [DistractorCandidate] {
-        let forms = [item.kanji, item.surface, item.kana].compactMap { $0 }
-        let entries = (lexicon ?? sharedLexicon)?.nearMissEntries(forms: forms, ownEntryID: item.id, count: 6) ?? []
-        return entries.compactMap { entry in
-            let text: String? = switch field {
-            case .kanji: entry.firstEverydayKanji?.text
-            case .kana: entry.kanaForms.first?.text
-            case .meaning: entry.senses.first?.glosses.first
-            }
-            let tags = entry.senses.compactMap(\.pos).flatMap { $0.components(separatedBy: ",") }
-                .map { $0.trimmingCharacters(in: .whitespaces) }
-            return text.map { DistractorCandidate(text: $0, wordClass: WordClass.from(posTags: tags)) }
-        }
-    }
-
-    // Builds one question per item, drawing up to three distinct distractors from the other
-    // items' answer-side strings plus the dictionary-wide supplement. Items the selection can't
-    // ask at all, whose prompt and answer would read identically, or whose answer side has no
-    // distinct distractors are dropped. The final question list is shuffled.
-    private func buildQuestions(
-        from items: [StudyItem],
-        selection: DirectionSelection,
-        dictionaryDistractorPool: [StudyField: [DistractorCandidate]]
-    ) -> [MultipleChoiceQuestion] {
-        // Per-field answer pools so distractor selection stays O(1) per question. Each candidate
-        // carries its owner's word class, which is what lets the selector keep an option set from
-        // being three nouns and the verb that must therefore be the answer. The learner's own
-        // saved words lead; the dictionary-wide pool only fills in behind them (and never
-        // reintroduces a spelling already offered by a saved word).
-        let fieldPools: [StudyField: [DistractorCandidate]] = [
-            .kanji: merged(candidates(from: items, field: .kanji), dictionaryDistractorPool[.kanji] ?? []),
-            .kana: merged(candidates(from: items, field: .kana), dictionaryDistractorPool[.kana] ?? []),
-            .meaning: merged(candidates(from: items, field: .meaning), dictionaryDistractorPool[.meaning] ?? []),
-        ]
-
-        var result: [MultipleChoiceQuestion] = []
-        for item in items {
-            // One direction per word, picked from the ticked set it's eligible for and stable per
-            // entry id so the question doesn't reshape between re-renders.
-            guard let direction = selection.resolved(
-                seed: item.id,
-                hasKanjiForm: item.hasKanjiForm,
-                directionStats: wordsStore.stats[item.id]?.directionStats ?? [:]
-            ) else { continue }
-            let fields = direction.fields
-            let prompt = item.value(for: fields.prompt)
-            let correct = item.value(for: fields.answer)
-            // A word whose kanji and kana both fall back to the same surface has no real
-            // distinction between the two sides — skip rather than ask it.
-            guard prompt != correct else { continue }
-
-            // Every other item whose own prompt-side value also equals this question's prompt is
-            // "correct-equivalent" (e.g. やみ and くらやみ both meaning "darkness") — its answer-side
-            // value must be excluded from the distractor pool, not just the literal `correct`
-            // string, or a synonym gets offered as a "wrong" option.
-            let collidingAnswers = Set(
-                items.filter { $0.value(for: fields.prompt) == prompt }.map { $0.value(for: fields.answer) }
-            )
-            // An English answer also rules out every other meaning of the same word: ただ asked as
-            // "ordinary" can't offer "usual", which is the same sense's next gloss.
-            let ownMeanings = fields.answer == .meaning ? item.glosses + item.entryGlosses : []
-            let nearCandidates = nearMissCandidates(for: item, field: fields.answer)
-            var distractorPool = merged(nearCandidates, fieldPools[fields.answer] ?? [])
-                .filter { collidingAnswers.contains($0.text) == false && $0.text != correct }
-                .filter { candidate in
-                    ownMeanings.contains { DistractorRefinementPolicy.matchesLoosely($0, candidate.text) } == false
-                }
-            guard distractorPool.isEmpty == false else { continue }
-
-            // Shuffled first so the selector's ties break randomly; it then reorders by how well
-            // each candidate imitates the answer's word class and okurigana. Ranked once for up to
-            // `refinementCandidateCount` candidates — the on-screen options take the top
-            // `optionCount - 1` of that ranking, and the AI refinement pass gets the same ranked
-            // shortlist (rather than an unranked random slice, which could hand the model options
-            // no better than what the heuristic already picked).
-            distractorPool.shuffle()
-            // Words close in meaning to this one go to the front, since the selector keeps candidate
-            // order among equally good ones. Only those that passed the filters above.
-            let near = Set(nearCandidates.map(\.text))
-            distractorPool = distractorPool.filter { near.contains($0.text) } + distractorPool.filter { near.contains($0.text) == false }
-            let ranked = DistractorSelector.choose(
-                from: distractorPool,
-                answer: DistractorCandidate(text: correct, wordClass: item.wordClass),
-                prompt: prompt,
-                count: Self.refinementCandidateCount
-            )
-            let distractors = Array(ranked.prefix(optionCount - 1))
-
-            var options = distractors + [correct]
-            options.shuffle()
-            result.append(MultipleChoiceQuestion(
-                id: item.id,
-                prompt: prompt,
-                options: options,
-                correct: correct,
-                direction: direction,
-                hasKanjiForm: item.hasKanjiForm,
-                answerField: fields.answer,
-                acceptedAnswers: fields.answer == .meaning ? item.glosses + item.entryGlosses : [correct],
-                candidatePool: ranked
-            ))
-        }
-        result.shuffle()
-        return result
-    }
-
-    // The distinct answer-side strings available for one field, each tagged with the word class of
-    // the item it came from. Deduplicated by text: two items sharing a spelling would otherwise let
-    // the same string be offered twice in one question.
-    private func candidates(from items: [StudyItem], field: StudyField) -> [DistractorCandidate] {
-        var seen: Set<String> = []
-        var result: [DistractorCandidate] = []
-        for item in items {
-            let text = item.value(for: field)
-            guard seen.insert(text).inserted else { continue }
-            result.append(DistractorCandidate(text: text, wordClass: item.wordClass))
-        }
-        return result
-    }
-
-    // Combines two candidate lists, keeping `primary`'s entries over `supplement`'s wherever both
-    // offer the same text — a saved word's own word-class read is more precise than the bulk
-    // dictionary pool's (computed from every sense rather than the ones actually studied).
-    private func merged(_ primary: [DistractorCandidate], _ supplement: [DistractorCandidate]) -> [DistractorCandidate] {
-        var seen: Set<String> = []
-        var result: [DistractorCandidate] = []
-        for candidate in primary + supplement {
-            guard seen.insert(candidate.text).inserted else { continue }
-            result.append(candidate)
-        }
-        return result
     }
 }

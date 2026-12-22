@@ -33,6 +33,8 @@ struct CoverageLaunch: Identifiable {
     let words: [SavedWord]
     let count: Int
     let mode: CoverageStudyMode
+    // True when this is one round of the page's next step, which has another round after it.
+    var isRound = false
 }
 
 // A resolved set of words awaiting a mode + count choice — either one stage chip's cell, or every
