@@ -650,34 +650,17 @@ extension WordDetailView {
     // Smaller and lighter than KanjiDetailView's full-sheet chips since a word can show several
     // of these rows at once. Wraps via FlowLayout when a kanji has many readings.
     @ViewBuilder
-    func readingChipRow(label: String, readings: [String]) -> some View {
+    func readingChipRow(label: String, readings: [KanjiReading]) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(label)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(.tertiary)
             FlowLayout(spacing: 4) {
                 ForEach(Array(readings.enumerated()), id: \.offset) { _, reading in
-                    readingChip(reading)
+                    KanjiReadingChip(reading: reading, isCompact: true)
                 }
             }
         }
-    }
-
-    // A single reading chip. Kun'yomi readings mark the boundary between the kanji's core
-    // reading and its okurigana (the inflecting kana suffix) with a "." (e.g. う.まれる) — rather
-    // than print that dot, the stem is orange and the okurigana plain so the split reads
-    // at a glance without the visual noise of a literal period.
-    @ViewBuilder
-    private func readingChip(_ reading: String) -> some View {
-        let parts = reading.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
-        let text: Text = parts.count == 2
-            ? Text(String(parts[0])).foregroundStyle(.orange) + Text(String(parts[1])).foregroundStyle(.primary)
-            : Text(reading).foregroundStyle(.primary)
-        text
-            .font(.caption.weight(.medium))
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .background(Color.secondary.opacity(0.15), in: Capsule())
     }
 
     // The spellings to look for in a source note: the entry's own kanji and kana forms plus every
@@ -716,7 +699,8 @@ extension WordDetailView {
 
     // The note's lines this word occurs in, the starred one first, with the word highlighted, so the
     // Saved section shows where in the note it came from. One row per line; a repeated identical
-    // line (a chorus) shows once.
+    // line (a chorus) shows once. Indentation (songs often use a full-width space) is dropped, so the
+    // quoted lines share one left edge.
     func originLines(in note: Note) -> [(text: AttributedString, isPointed: Bool)] {
         let content = note.content as NSString
         var lines: [(range: NSRange, hits: [NSRange], isPointed: Bool)] = []
@@ -731,15 +715,17 @@ extension WordDetailView {
         }
         var seenText = Set<String>()
         return lines.compactMap { line in
-            let raw = content.substring(with: line.range).trimmingCharacters(in: .newlines)
+            let full = content.substring(with: line.range)
+            let raw = full.trimmingCharacters(in: .whitespacesAndNewlines)
+            let indent = (full as NSString).range(of: raw).location
             guard line.isPointed || seenText.insert(raw).inserted else { return nil }
             var attributed = AttributedString(raw)
             for hit in line.hits {
-                let relative = NSRange(location: hit.location - line.range.location, length: hit.length)
+                let relative = NSRange(location: hit.location - line.range.location - indent, length: hit.length)
                 if let stringRange = Range(relative, in: raw),
                    let range = Range(stringRange, in: attributed) {
                     attributed[range].swiftUI.foregroundColor = Color.accentColor
-                    attributed[range].swiftUI.font = Font.footnote.weight(.semibold)
+                    attributed[range].swiftUI.font = Font.subheadline.weight(.semibold)
                 }
             }
             return (attributed, line.isPointed)

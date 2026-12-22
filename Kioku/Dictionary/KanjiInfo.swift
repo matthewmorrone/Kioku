@@ -18,13 +18,15 @@ struct KanjiInfo: Identifiable {
 
     // On'yomi as shown on screen: folded to hiragana (KANJIDIC2 stores them as katakana) and
     // merged like the kun readings below.
-    var displayOnReadings: [String] {
+    var displayOnReadings: [KanjiReading] {
         Self.mergedPositionalReadings(onReadings.map(KanaNormalizer.katakanaToHiragana))
+            .map { KanjiReading($0, of: literal) }
     }
 
-    // Kun'yomi as shown on screen, merged so a reading appears once.
-    var displayKunReadings: [String] {
-        Self.mergedPositionalReadings(kunReadings)
+    // Kun'yomi as shown on screen, merged so a reading appears once, each with the written word when
+    // it has okurigana.
+    var displayKunReadings: [KanjiReading] {
+        Self.mergedPositionalReadings(kunReadings).map { KanjiReading($0, of: literal) }
     }
 
     // Drops KANJIDIC2's position hyphens ("-あがる" only after another element, "うわ-" only before

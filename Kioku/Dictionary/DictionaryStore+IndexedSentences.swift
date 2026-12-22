@@ -8,12 +8,23 @@ import SQLite3
 extension DictionaryStore {
     // Sentences whose tokens include the entry, shortest first, capped at 20. Matches the word itself
     // (痛み) and its inflections, never another word that merely contains its spelling (痛みます is 痛む).
+    // Tatoeba's index often takes the particle の into a noun's token (先の for 先); the highlight leaves it
+    // out unless the entry itself is written with it (この).
     // Empty without the table or when the entry has no indexed sentence.
     nonisolated public func fetchIndexedSentencePairs(entryID: Int64) throws -> [SentencePair] {
         try withSerializedDatabaseAccess {
             guard tableExists("sentence_tokens") else { return [] }
             let sql = """
-            SELECT sp.ja_id, sp.japanese, sp.english, st.surface
+            WITH forms AS (
+                SELECT text FROM kanji WHERE entry_id = ?1
+                UNION SELECT text FROM kana_forms WHERE entry_id = ?1
+            )
+            SELECT sp.ja_id, sp.japanese, sp.english,
+                   CASE WHEN st.surface LIKE '_%の'
+                             AND st.surface NOT IN (SELECT text FROM forms)
+                             AND SUBSTR(st.surface, 1, LENGTH(st.surface) - 1) IN (SELECT text FROM forms)
+                        THEN SUBSTR(st.surface, 1, LENGTH(st.surface) - 1)
+                        ELSE st.surface END
             FROM sentence_tokens st
             JOIN sentence_pairs sp ON sp.ja_id = st.ja_id
             WHERE st.entry_id = ?1
