@@ -2,7 +2,7 @@ import SwiftUI
 
 // Renders the Learn page for one note, a sheet over the Read tab: where the user stands with the note's
 // words and the one thing to do next, sorting the words they haven't decided on, then studying the
-// ones they don't know a few at a time.
+// ones they don't know a few at a time until those are mastered.
 // Major sections: progress card (count, bar, legend, next-step button), JLPT breakdown card, the sorting
 // pass, which takes over the page while it runs, and the page's first-visit tour over it all.
 struct NoteLearnView: View {
@@ -104,11 +104,14 @@ struct NoteLearnView: View {
     private func progressCard(_ progress: NoteLearnProgress, words: [NoteWord]) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 14) {
-                Text("\(progress.known.count) of \(progress.total) words known")
+                Text("\(progress.knownCount) of \(progress.total) words known")
                     .font(.title3.weight(.semibold))
                 progressBar(progress)
-                HStack(spacing: 14) {
-                    legend("Known", count: progress.known.count, color: knownColor)
+                FlowLayout(spacing: 14) {
+                    if progress.mastered.isEmpty == false {
+                        legend("Mastered", count: progress.mastered.count, color: masteredColor)
+                    }
+                    legend("Known", count: progress.known.count + progress.toMaster.count, color: knownColor)
                     legend("To Learn", count: progress.toLearn.count, color: toLearnColor)
                     legend("Not Sorted", count: progress.unsorted.count, color: unsortedColor)
                 }
@@ -171,12 +174,13 @@ struct NoteLearnView: View {
             .padding(.vertical, 4)
     }
 
-    // The three groups as one bar, each as wide as its share of the note's words.
+    // The groups as one bar, each as wide as its share of the note's words.
     private func progressBar(_ progress: NoteLearnProgress) -> some View {
         GeometryReader { geo in
             let unit = geo.size.width / CGFloat(max(progress.total, 1))
             HStack(spacing: 0) {
-                knownColor.frame(width: unit * CGFloat(progress.known.count))
+                masteredColor.frame(width: unit * CGFloat(progress.mastered.count))
+                knownColor.frame(width: unit * CGFloat(progress.known.count + progress.toMaster.count))
                 toLearnColor.frame(width: unit * CGFloat(progress.toLearn.count))
                 unsortedColor
             }
@@ -199,6 +203,7 @@ struct NoteLearnView: View {
 
     // The marks' own colors, so a word is the same color here as in the note's text.
     private var knownColor: Color { LearnedStateStyle.color(for: .learned) }
+    private var masteredColor: Color { .blue }
     private var toLearnColor: Color { LearnedStateStyle.color(for: .notLearned) }
     private var unsortedColor: Color { Color(.systemFill) }
 
@@ -212,7 +217,14 @@ struct NoteLearnView: View {
         NoteLearnProgress(
             words: words,
             stage: { wordsStore.masteryStage(for: $0) },
-            isReviewed: { wordsStore.stats[$0] != nil }
+            isReviewed: { wordsStore.stats[$0] != nil },
+            hasEarnedLearned: { id in
+                // With nothing required for Mastered no word can reach it, so none is left to master.
+                guard let stats = wordsStore.stats[id], LearnedSettings.masteredDirections().isEmpty == false else { return false }
+                return AutoLearnPolicy.shouldMarkLearned(
+                    directionStats: stats.directionStats, hasKanjiForm: stats.hasKanjiForm ?? true
+                )
+            }
         )
     }
 

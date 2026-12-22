@@ -140,25 +140,36 @@ nonisolated struct DirectionSelection: RawRepresentable, Equatable {
         )
     }
 
-    // Picks one of the word's askable directions deterministically, so a question doesn't change
-    // shape between re-renders. `seed` is the word's entry id. Nil when the word can't be asked
-    // anything in this session. Directions already answered correctly (per `directionStats`) are
-    // skipped so a word rotates to a fresh direction instead of repeating one it has cleared, and
-    // the directions the Learned bar requires come before any other; once
-    // every askable direction has been cleared, all of them are fair game again.
-    func resolved(
-        seed: Int64,
+    // The directions to ask a word next, in a stable order. Ones already answered correctly (per
+    // `directionStats`) are left out, and those the Learned bar requires come before any other; once
+    // every askable direction has been cleared, all of them are fair game again. Empty when the word
+    // can't be asked anything in this session.
+    func pendingDirections(
         hasKanjiForm: Bool,
         directionStats: [String: DirectionStats] = [:],
         learnedBar: DirectionSelection = LearnedSettings.learnedDirections()
-    ) -> QuestionDirection? {
+    ) -> [QuestionDirection] {
         let askableNow = askable(hasKanjiForm: hasKanjiForm)
         let unCleared = askableNow.filter { (directionStats[$0.rawValue]?.correct ?? 0) == 0 }
         // Recognition before production: until the word has met the Learned bar (Settings → Learning),
         // only the uncleared directions of that bar are asked. Once it has, anything uncleared is.
         let unclearedBar = unCleared.filter { learnedBar.directions.contains($0) }
         let pending = unclearedBar.isEmpty ? unCleared : unclearedBar
-        let options = pending.isEmpty ? askableNow : pending
+        return pending.isEmpty ? askableNow : pending
+    }
+
+    // Picks one of the word's pending directions deterministically, so a question doesn't change
+    // shape between re-renders. `seed` is the word's entry id. Nil when the word can't be asked
+    // anything in this session.
+    func resolved(
+        seed: Int64,
+        hasKanjiForm: Bool,
+        directionStats: [String: DirectionStats] = [:],
+        learnedBar: DirectionSelection = LearnedSettings.learnedDirections()
+    ) -> QuestionDirection? {
+        let options = pendingDirections(
+            hasKanjiForm: hasKanjiForm, directionStats: directionStats, learnedBar: learnedBar
+        )
         guard options.isEmpty == false else { return nil }
         let index = Int(seed % Int64(options.count) + Int64(options.count)) % options.count
         return options[index]

@@ -234,8 +234,9 @@ final class WordsStore: ObservableObject {
 
     // Records a correct answer: increments counters, clears the wrong flag, and reschedules the
     // card via SRSScheduler so it reappears at the next interval up the ladder. A no-op on an
-    // unsaved entry.
-    func recordCorrect(for id: Int64, direction: QuestionDirection? = nil, hasKanjiForm: Bool? = nil) {
+    // unsaved entry. One answer can count for several directions (a card's second question) and is
+    // still one answer to the word's own counters and schedule.
+    func recordCorrect(for id: Int64, directions: [QuestionDirection], hasKanjiForm: Bool? = nil) {
         guard let idx = words.firstIndex(where: { $0.canonicalEntryID == id }) else { return }
         var updated = words
         var word = updated[idx]
@@ -248,7 +249,7 @@ final class WordsStore: ObservableObject {
         let schedule = SRSScheduler.schedule(previous: prior, answer: .correct, now: now)
         st.dueDate = schedule.dueDate
         st.consecutiveCorrect = schedule.consecutiveCorrect
-        if let direction { st.recordDirectionAnswer(direction, correct: true) }
+        for direction in directions { st.recordDirectionAnswer(direction, correct: true) }
         word.reviewStats = st
         word.markedWrong = false
         lifetimeCorrect += 1
@@ -274,7 +275,7 @@ final class WordsStore: ObservableObject {
 
     // Records an "again" answer: increments counters, sets the wrong flag, resets the SRS streak,
     // and reschedules the card to reappear after the short relearn step. A no-op on an unsaved entry.
-    func recordAgain(for id: Int64, direction: QuestionDirection? = nil, hasKanjiForm: Bool? = nil) {
+    func recordAgain(for id: Int64, directions: [QuestionDirection], hasKanjiForm: Bool? = nil) {
         guard let idx = words.firstIndex(where: { $0.canonicalEntryID == id }) else { return }
         var updated = words
         var word = updated[idx]
@@ -287,7 +288,7 @@ final class WordsStore: ObservableObject {
         let schedule = SRSScheduler.schedule(previous: prior, answer: .again, now: now)
         st.dueDate = schedule.dueDate
         st.consecutiveCorrect = schedule.consecutiveCorrect
-        if let direction { st.recordDirectionAnswer(direction, correct: false) }
+        for direction in directions { st.recordDirectionAnswer(direction, correct: false) }
         word.reviewStats = st
         word.markedWrong = true
         lifetimeAgain += 1
