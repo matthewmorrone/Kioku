@@ -21,13 +21,25 @@ extension ReadView {
                 return
             }
 
+            // Brings this lookup back (on the segment it has moved to) when a word page opened from it
+            // closes. The sheet's own scroll rect is not carried over: the page returns to where it was.
+            let reopenLookup: () -> Void = {
+                let location = segmentSelection.selectedSegmentLocation ?? tappedSegmentLocation
+                presentFullLookupSheet(
+                    tappedSegmentLocation: location,
+                    adjacentSurfaces: adjacentSegmentSurfaces(for: location),
+                    sourceView: sourceView,
+                    tappedSegmentRect: nil
+                )
+            }
+
             let noteReading = reconstructedReading(for: segmentSurface, at: tappedSegmentLocation)
             recordLookupHistory(surface: segmentSurface, reading: noteReading.isEmpty ? nil : noteReading)
 
             // Tapping a component chip opens that word's detail view. Installed here so the closure
             // captures the current ReadView value (its dictionaryStore/segmenter references are already there).
             SegmentLookupSheet.shared.onCompoundComponentTapped = { lemma, _ in
-                openWordDetailForComponent(lemma: lemma)
+                openWordDetailForComponent(lemma: lemma, reopening: reopenLookup)
             }
             // Picking one of an ambiguous form's words (いった → 言う) saves the pick with the segment.
             SegmentLookupSheet.shared.onLookupCandidateChosen = { entryID in
@@ -257,22 +269,13 @@ extension ReadView {
                     // A picked word opens as itself (言う / いう), not as the form it was tapped in.
                     let candidates = SegmentLookupSheet.shared.currentSheetLookupCandidates
                     if candidates.count > 1, let picked = candidates.first(where: { $0.entry.entryId == entry.entryId }) {
-                        presentWordDetail(entryID: entry.entryId, surface: picked.headword, reading: picked.reading, sublatticePaths: [])
+                        presentWordDetail(entryID: entry.entryId, surface: picked.headword, reading: picked.reading, sublatticePaths: [], reopening: reopenLookup)
                         return
                     }
                     let reading = shownReading ?? SegmentLookupSheet.shared.currentSheetUniqueReadings.first
                     let paths = LatticeEdge.validPaths(from: SegmentLookupSheet.shared.currentSheetSublatticeEdges)
-                    // A word with helpers folded in (起こりそう) opens as its content word (起こる): the
-                    // helpers are described in the sheet, not as part of the word's own page.
-                    let sheet = SegmentLookupSheet.shared
-                    // Only when the entry is that content word's own: an idiom's entry (眠りにつく, whose lemma
-                    // line reads 眠る + に + つく) keeps the tapped form.
-                    let headLemma = sheet.currentSheetCompoundComponents.first?.lemma
-                    let entryIsHead = headLemma.map { head in
-                        entry.kanjiForms.contains { $0.text == head } || entry.kanaForms.contains { $0.text == head }
-                    } ?? false
-                    let pageSurface = sheet.currentSheetIsHeadWithHelpers && entryIsHead ? (headLemma ?? surface) : surface
-                    presentWordDetail(entryID: entry.entryId, surface: pageSurface, reading: reading, sublatticePaths: paths)
+                    // presentWordDetail opens the lemma's page; the form tapped is explained here in the sheet.
+                    presentWordDetail(entryID: entry.entryId, surface: surface, reading: reading, sublatticePaths: paths, reopening: reopenLookup)
                 },
                 // The word-detail button's long-press: this line in the lyrics view (when the note
                 // has audio) or the breakdown (when it has one).

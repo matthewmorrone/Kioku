@@ -515,7 +515,7 @@ extension ReadView {
             )
             .presentationDetents([.medium, .large])
         }
-        .sheet(item: $readSheets.wordDetail) { target in
+        .sheet(item: $readSheets.wordDetail, onDismiss: reopenLookupAfterWordDetail) { target in
             WordDetailView(
                 word: target.word,
                 reading: target.reading,

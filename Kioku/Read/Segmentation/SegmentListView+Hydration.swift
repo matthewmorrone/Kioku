@@ -124,12 +124,15 @@ extension SegmentListView {
     // Picks the existing SavedWord for an entry id when present so list memberships and personal
     // notes show through; otherwise builds a transient SavedWord that drives the detail screen
     // without persisting anything.
+    // An inflected surface opens as the entry's lemma (WordPageTarget), like every other route.
     func presentWordDetail(canonicalEntryID: Int64, surface: String) {
-        historyStore.record(canonicalEntryID: canonicalEntryID, surface: surface)
+        let target = WordPageTarget.resolve(entryID: canonicalEntryID, openedSurface: surface, openedReading: nil,
+                                            store: dictionaryStore, lexicon: lexicon)
+        historyStore.record(canonicalEntryID: canonicalEntryID, surface: target.surface)
         if let existing = wordsStore.words.first(where: { $0.canonicalEntryID == canonicalEntryID }) {
             detailWord = existing
         } else {
-            detailWord = SavedWord(canonicalEntryID: canonicalEntryID, surface: surface)
+            detailWord = SavedWord(canonicalEntryID: canonicalEntryID, surface: target.surface)
         }
     }
 

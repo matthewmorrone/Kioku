@@ -488,6 +488,11 @@ extension WordDetailView {
         let isBaseForm = kanjiForms.contains { $0.text == surface } || kanaForms.contains { $0.text == surface }
         if isBaseForm { return baseReading }
 
+        // A reading that is not one of the entry's kana forms is already projected onto the surface
+        // (a stored or kept こわくない for 怖くない). Projecting it again swaps the base suffix a second
+        // time (こわくな + くない = こわくなくない), whose ruby then overflows the kanji and gaps the headword.
+        if kanaForms.contains(where: { $0.text == baseReading }) == false { return baseReading }
+
         // Try each kanji form to find one that shares a prefix with the surface.
         for kanjiForm in kanjiForms {
             let base = Array(kanjiForm.text)

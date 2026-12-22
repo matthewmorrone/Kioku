@@ -35,4 +35,7 @@ final class ReadSheetsUIState {
     var lineExplanationText = ""
     // The word detail page over the note, opened from the lookup sheet or the full-screen word view.
     var wordDetail: ReadWordDetailTarget?
+    // Brings the lookup sheet back when the word page opened from it closes (the sheet dismisses itself
+    // to hand over to the page). Nil for a page opened from anywhere else, so those don't reopen one.
+    var reopenLookupAfterDetail: (() -> Void)?
 }

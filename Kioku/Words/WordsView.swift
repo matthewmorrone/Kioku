@@ -281,12 +281,17 @@ struct WordsView: View {
 
         switch route {
         case let .detail(entryID, surface, reading, sublatticePaths):
-            let word = detailWord(entryID: entryID, surfaceHint: surface)
+            // A route with no surface (a bare entry id) has no form to resolve and opens as saved.
+            let target = (surface?.isEmpty == false)
+                ? WordPageTarget.resolve(entryID: entryID, openedSurface: surface ?? "", openedReading: reading,
+                                         store: dictionaryStore, lexicon: lexicon)
+                : WordPageTarget(surface: "", reading: reading)
+            let word = detailWord(entryID: entryID, surfaceHint: target.surface.isEmpty ? surface : target.surface)
             WOTDDiag.log("consume .detail entryID=\(entryID) resolved=\(word != nil)")
             if let word {
                 activeTab = .history
                 selectedDetailWord = word
-                selectedDetailReading = reading
+                selectedDetailReading = target.reading
                 selectedDetailReadingEntryID = word.canonicalEntryID
                 selectedDetailSublatticePaths = sublatticePaths
                 // Opening a word via a deep link (e.g. the Word of the Day notification) is a
