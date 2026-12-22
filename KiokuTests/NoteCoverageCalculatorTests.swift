@@ -41,7 +41,7 @@ final class NoteCoverageCalculatorTests: XCTestCase {
     }
 
     // allWords flattens every level × stage cell back into one list, regardless of level or
-    // mastery stage — backs the Coverage screen's "Study All Words" launch.
+    // mastery stage — backs the Learn page's "Study All Words" launch.
     func testAllWordsFlattensEveryLevelAndStage() {
         let words = (1...5).map { SavedWord(canonicalEntryID: Int64($0), surface: "w\($0)") }
         let level: (Int64) -> Int? = { id in

@@ -23,10 +23,6 @@ struct SegmentListView: View {
     let segmenter: (any TextSegmenting)?
     let lexicon: Lexicon?
     let sourceNoteID: UUID?
-    // Resolved the same way ReadView's Breakdown sheet does (via `currentDisplayedNote`) so the
-    // Coverage page works for a note that hasn't been saved to NotesStore yet, not just
-    // `sourceNoteID` lookups. Nil hides the Coverage page's content behind an empty state.
-    let note: Note?
     let lemmaForSurface: (String) -> String?
     // Returns all dictionary-backed lemma candidates for a surface, ordered
     // best-first by the segmenter's scoring. Powers the "Choose lemma…"
@@ -93,7 +89,7 @@ struct SegmentListView: View {
     // lemma-vs-surface identity resolution behave identically in both; Vocab is just a different
     // way of looking at the same filtered list, with multi-select instead of per-row tap.
     enum ExtractMode: String, CaseIterable, Identifiable {
-        case lines = "Lines", vocab = "Vocab", coverage = "Coverage"
+        case lines = "Lines", vocab = "Vocab"
         var id: String { rawValue }
     }
     @State private var extractMode: ExtractMode = .lines
@@ -127,20 +123,6 @@ struct SegmentListView: View {
     // exactly the long-press case this exists to catch. Cancelled on any real paint-drag or at
     // gesture end so a stale timer can't fire into a later, unrelated gesture.
     @State var vocabPaintYieldTask: Task<Void, Never>?
-
-    // The current note's learning-coverage breakdown, embedded directly since this sheet is
-    // already scoped to one note.
-    @ViewBuilder
-    private var coveragePage: some View {
-        if let note {
-            CoverageDetailView(note: note, dictionaryStore: dictionaryStore, savedIdentitiesForThisNote: savedIdentitiesForThisNote, unsavedEntryIDsForThisNote: unsavedEntryIDsForThisNote)
-        } else {
-            ContentUnavailableView(
-                "No note to show coverage for",
-                systemImage: "chart.bar.doc.horizontal"
-            )
-        }
-    }
 
     // Extracted out of the row's label closure: inlined there, this branching pushes the
     // type-checker (SegmentListView's row already juggles a dozen lets per row) into a multi-minute
@@ -184,8 +166,6 @@ struct SegmentListView: View {
 
                 if extractMode == .vocab {
                     vocabChipPicker
-                } else if extractMode == .coverage {
-                    coveragePage
                 } else {
                 // Displays every active segment in source order. Plain List: SwiftUI's
                 // .contextMenu is documented to get silently promoted to the whole row inside a
@@ -359,10 +339,7 @@ struct SegmentListView: View {
                 }
                 }
 
-                // Keeps basic screen actions available at the bottom. Coverage mode has no
-                // extraction actions of its own (CoverageDetailView's cells launch study
-                // sessions directly), so the bar is hidden rather than shown empty.
-                if extractMode != .coverage {
+                // Keeps basic screen actions available at the bottom.
                 VStack(spacing: 8) {
                     // duplicates/particles now apply to Lines and Vocab alike, since both render
                     // the same `displayRows` — only the trailing action (Add All vs. Save
@@ -435,7 +412,6 @@ struct SegmentListView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .background(Color(.secondarySystemBackground))
-                }
             }
         }
         // Standard iOS grabber bar at the top of the sheet. Gives the user a

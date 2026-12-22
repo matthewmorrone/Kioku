@@ -202,18 +202,9 @@ extension SegmentListView {
                 if needsSurface {
                     encountered.formUnion(newlyEncountered)
                 }
-                entries[existingIndex] = SavedWord(
-                    canonicalEntryID: existingEntry.canonicalEntryID,
-                    surface: existingEntry.surface,
-                    sourceNoteIDs: noteIDs.sorted { $0.uuidString < $1.uuidString },
-                    wordListIDs: existingEntry.wordListIDs,
-                    personalNote: existingEntry.personalNote,
-                    savedAt: existingEntry.savedAt,
-                    selectedSenseIDs: existingEntry.selectedSenseIDs,
-                    selectedGlosses: existingEntry.selectedGlosses,
-                    encounteredSurfaces: encountered,
-                    hasBeenOrphaned: existingEntry.hasBeenOrphaned
-                )
+                // Changed in place, so the card's learned mark, review history and chosen reading stay.
+                entries[existingIndex].sourceNoteIDs = noteIDs.sorted { $0.uuidString < $1.uuidString }
+                entries[existingIndex].encounteredSurfaces = encountered
             } else {
                 let noteIDs: [UUID] = sourceNoteID.map { [$0] } ?? []
                 indexByEntryID[entryID] = entries.count

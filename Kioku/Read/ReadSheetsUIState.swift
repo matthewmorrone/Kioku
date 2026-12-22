@@ -6,6 +6,8 @@ import Observation
 @Observable
 final class ReadSheetsUIState {
     var isShowingSegmentList = false
+    // The note's Learn page (NoteLearnView), opened from the title row.
+    var isShowingLearnPage = false
     var isShowingDisplayOptions = false
     // Drives the Saved Highlight category submenu as its own popover rather than a SwiftUI
     // `Menu` — a Menu auto-dismisses after every tap (including a Toggle tap), which defeats

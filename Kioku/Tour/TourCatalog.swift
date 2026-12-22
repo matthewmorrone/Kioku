@@ -18,6 +18,8 @@ enum TourCatalog {
                          message: "Tap to edit the text. Long-press for display options like furigana, line wrapping and colors."),
                 TourStep(target: .readExtractWords, title: "Word List",
                          message: "Every word in the note, ready to save for study."),
+                TourStep(target: .readLearn, title: "Learn",
+                         message: "Sort the note's words into ones you know and ones you don't, then study the ones you don't."),
                 TourStep(target: .readLyrics, title: "Audio & Lyrics",
                          message: "Attach a song or recording. Kioku lines the lyrics up with the audio so you can follow along."),
                 TourStep(target: .readBreakdown, title: "Breakdown",

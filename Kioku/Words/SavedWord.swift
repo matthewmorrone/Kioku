@@ -92,6 +92,18 @@ nonisolated struct SavedWord: Codable, Hashable, Identifiable, NoteAndListAttrib
         canonicalEntryID
     }
 
+    // Sets the learned mark. Newly marking a word Not Learned also clears which directions it has been
+    // answered right in, and Mastered with them: they are the evidence that promotes a word to
+    // Learned, so left in place the very next right answer would undo the mark. The overall
+    // correct/again counts and the schedule stay.
+    mutating func applyLearnedMark(_ state: LearnedState) {
+        if state == .notLearned, learnedMark != .notLearned {
+            reviewStats?.directionStats = [:]
+            mastered = false
+        }
+        learnedMark = state
+    }
+
     // Creates a saved-word value with optional note-list and word-list memberships.
     // `encounteredSurfaces` defaults to `[surface]` so call sites that already pass a
     // surface get a sensible per-surface star state without having to spell it out.

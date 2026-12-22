@@ -4,12 +4,11 @@ import SwiftUI
 // its paint-drag multi-select gesture, and the save/remove commit path. Split out of
 // SegmentListView.swift to keep that file under the line-count guardrail — see
 // SegmentListView+Hydration/Splitting/Filtering/SavedWords/AddAll.swift for the established
-// per-concern split this follows. Members `body` (in the main file) or `coveragePage` calls
+// per-concern split this follows. Members `body` (in the main file) calls
 // directly are internal; everything used only within this file stays `private`.
 extension SegmentListView {
     // The ONE rule for "does this word count as saved" — shared by the chip's checked state, the
-    // Save/Remove baseline below, AND CoverageDetailView's total (fed via savedIdentitiesForThisNote), so
-    // all three screens' numbers agree. A word is saved or it isn't; which note it was saved from
+    // Save/Remove baseline below, so the two always agree. A word is saved or it isn't; which note it was saved from
     // doesn't matter.
     fileprivate func vocabRowCountsAsSaved(_ identity: String) -> Bool {
         isSavedSurface(normalizedSurface: identity)
@@ -386,34 +385,6 @@ extension SegmentListView {
                 )
             }
         }
-    }
-
-    // Every word identity (lemma when one resolves, else raw surface) Vocab mode currently
-    // displays — derived directly from `displayRows` (not a separate filter pass) so this is
-    // always exactly the same universe Vocab's header count is built from, including whatever
-    // the duplicates/particles toggles are currently set to.
-    fileprivate var noteVocabularyIdentities: Set<String> {
-        Set(displayRows.map { normalizedSurfaceForFiltering(resolvedRowSurface(for: $0.edge)) })
-    }
-
-    // The subset of noteVocabularyIdentities that vocabRowCountsAsSaved marks as already-saved —
-    // exactly the rule behind Vocab's "N already saved" count. Threaded into CoverageDetailView so
-    // its total is that same count, computed the same way, instead of an independently-derived one.
-    // Internal: `coveragePage`, in the main file, reads this to build CoverageDetailView.
-    var savedIdentitiesForThisNote: Set<String> {
-        noteVocabularyIdentities.filter(vocabRowCountsAsSaved)
-    }
-
-    // The note's NOT-saved vocabulary identities that have a resolved dictionary entry, mapped to
-    // that entry's id. Lets Coverage's "Quiz All" include words the user never saved; identities
-    // whose entry hasn't hydrated yet are skipped since a quiz needs an entry to build questions.
-    // Internal: `coveragePage`, in the main file, reads this to build CoverageDetailView.
-    var unsavedEntryIDsForThisNote: [String: Int64] {
-        var result: [String: Int64] = [:]
-        for identity in noteVocabularyIdentities where identity.isEmpty == false && vocabRowCountsAsSaved(identity) == false {
-            if let entryID = canonicalEntryIDBySurface[identity] { result[identity] = entryID }
-        }
-        return result
     }
 
     // Additions go through the exact same path Add All uses — just scoped to the flipped rows

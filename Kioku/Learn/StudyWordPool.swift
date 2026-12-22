@@ -24,7 +24,7 @@ nonisolated enum StudyWordPool {
     // LearnedSettings.excludeLearnedKey). Both `.learned` and `.mastered` go: mastered is strictly
     // further along, and `masteryStage` is the app's one definition of that ladder (see WordsStore.masteryStage(for:)).
     //
-    // Preset sessions (Coverage drilling into a specific level × stage cell, including the Learned
+    // Preset sessions (the Learn page drilling into a specific level × stage cell, including the Learned
     // cell) deliberately do NOT route through here — they hand their exact word set to the view.
     static func matching(
         words: [SavedWord],

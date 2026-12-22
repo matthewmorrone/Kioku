@@ -154,7 +154,7 @@ final class WordsStore: ObservableObject {
     ) {
         var updated = words
         if let idx = updated.firstIndex(where: { $0.canonicalEntryID == id }) {
-            updated[idx].learnedMark = state
+            updated[idx].applyLearnedMark(state)
             persist(updated)
             return
         }
@@ -179,7 +179,7 @@ final class WordsStore: ObservableObject {
         var updated = words
         var changed = false
         for idx in updated.indices where ids.contains(updated[idx].canonicalEntryID) && updated[idx].learnedMark != state {
-            updated[idx].learnedMark = state
+            updated[idx].applyLearnedMark(state)
             changed = true
         }
         if changed { persist(updated) }
@@ -253,10 +253,10 @@ final class WordsStore: ObservableObject {
         word.markedWrong = false
         lifetimeCorrect += 1
         // Auto-promote to "learned" once every recognition direction has been answered right at
-        // least once (when Auto-mark as Learned is on in Settings). Only acts on a word the user hasn't marked either
-        // way (unmarked) — an explicit Learned is already done, and an explicit Not Learned is a
-        // deliberate signal we don't override from behind their back.
-        if word.learnedMark == .unmarked,
+        // least once (when Auto-mark as Learned is on in Settings). A word marked Not Learned earns it
+        // the same way: marking it cleared its earlier answers (SavedWord.applyLearnedMark), so what
+        // counts here was answered since.
+        if word.learnedMark != .learned,
            AutoLearnPolicy.shouldMarkLearned(directionStats: st.directionStats, hasKanjiForm: st.hasKanjiForm ?? true) {
             word.learnedMark = .learned
         }

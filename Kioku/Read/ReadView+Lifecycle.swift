@@ -458,7 +458,6 @@ extension ReadView {
                 segmenter: segmenter,
                 lexicon: lexicon,
                 sourceNoteID: document.activeNoteID,
-                note: currentDisplayedNote,
                 lemmaForSurface: { contextLemmas[$0] ?? segmenter.preferredLemma(for: $0) },
                 lemmaCandidatesForSurface: { segmenter.lemmaCandidates(for: $0) },
                 onMergeLeft: { edgeIndex in
@@ -474,6 +473,16 @@ extension ReadView {
                     resetSegmentationToComputed()
                 }
             )
+        }
+        .sheet(isPresented: $readSheets.isShowingLearnPage) {
+            if let note = currentDisplayedNote {
+                NoteLearnView(
+                    note: note,
+                    dictionaryStore: dictionaryStore,
+                    segmentationRevision: document.segmentRanges.count,
+                    loadWords: { await noteWords() }
+                )
+            }
         }
         // Lyric-button quick-load picker: one shot for audio + subtitle/textgrid. Multi-select so
         // the user can grab "song.mp3" and "song.srt" (or "song.TextGrid") together; the handler
