@@ -12,6 +12,7 @@ import UIKit
 // sized to its footprint, the wider of its headword and its furigana; segments with no gloss to show
 // fade out of the split.
 struct SongLineSegmentsView<Sentence: View>: View {
+    // Whether the line is split; never true without rows, since a split with none draws nothing.
     let isExpanded: Bool
     // The card's line, for the glosses' scroll ids (SongLineCard.wordRowID).
     let lineIndex: Int
@@ -50,7 +51,8 @@ struct SongLineSegmentsView<Sentence: View>: View {
         onWordTapped: @escaping (SongWord) -> Void,
         @ViewBuilder sentence: @escaping () -> Sentence
     ) {
-        self.isExpanded = isExpanded
+        let splits = isExpanded && rows.isEmpty == false
+        self.isExpanded = splits
         self.lineIndex = lineIndex
         self.pieces = pieces
         self.rows = rows
@@ -60,8 +62,8 @@ struct SongLineSegmentsView<Sentence: View>: View {
         self.onTap = onTap
         self.onWordTapped = onWordTapped
         self.sentence = sentence
-        _phase = State(initialValue: isExpanded ? .split : .sentence)
-        _wantsSplit = State(initialValue: isExpanded)
+        _phase = State(initialValue: splits ? .split : .sentence)
+        _wantsSplit = State(initialValue: splits)
     }
 
     var body: some View {
