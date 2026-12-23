@@ -3,6 +3,7 @@ import XCTest
 
 // Verifies which words of an English gist, definition or note are taken as romaji and spoken as kana,
 // and which stay English even though they could be spelled in kana.
+@MainActor
 final class SongNarrationRomajiTests: XCTestCase {
     // Checks each text against how it should be spoken.
     private func assertSpoken(_ cases: [(text: String, spoken: String)], line: UInt = #line) {
@@ -56,6 +57,7 @@ final class SongNarrationRomajiTests: XCTestCase {
     // Every listed English word spells cleanly as kana; one that doesn't is never looked up.
     func testLookalikesAllSpellKana() {
         XCTAssertGreaterThan(EnglishKanaLookalikes.words.count, 2000)
-        XCTAssertEqual(EnglishKanaLookalikes.words.filter { RomajiToKana.convert($0) == nil }, [])
+        let unspellable = EnglishKanaLookalikes.words.filter { RomajiToKana.convert($0)?.kana == nil }
+        XCTAssertEqual(unspellable, [])
     }
 }
