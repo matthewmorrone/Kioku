@@ -3,6 +3,7 @@ import Foundation
 // Finds romaji inside English narration ("normally read hahen, but sung kakera here") and rewrites it
 // as kana, so SongListenLanguageRuns hands it to the Japanese voice instead of the English one reading
 // it as an English word. Only the spoken text goes through here; the card keeps the romaji.
+// Romaji the model marked is kana already (SongRomajiMarks); this works out the rest by spelling.
 //
 // A lowercase word is romaji when all of it spells kana and it isn't an English word
 // (EnglishKanaLookalikes). A word that is both ("made", "take") stays English unless the text around it

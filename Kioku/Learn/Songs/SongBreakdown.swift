@@ -49,12 +49,16 @@ nonisolated struct SongWord: Codable, Equatable, Sendable {
     // or a form tag like "past" in breakdowns that carry one.
     // Nil for an untagged bullet (missing in cached JSON decodes to nil).
     let grammarTag: String?
+    // The definition as narration says it, its marked romaji as kana (SongRomajiMarks). Nil when
+    // nothing in it is marked.
+    let spokenDefinition: String?
 
-    init(surface: String, sungRomaji: String, definition: String, grammarTag: String? = nil) {
+    init(surface: String, sungRomaji: String, definition: String, grammarTag: String? = nil, spokenDefinition: String? = nil) {
         self.surface = surface
         self.sungRomaji = sungRomaji
         self.definition = definition
         self.grammarTag = grammarTag
+        self.spokenDefinition = spokenDefinition
     }
 }
 

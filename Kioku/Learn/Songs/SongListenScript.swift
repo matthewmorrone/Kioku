@@ -66,7 +66,14 @@ nonisolated enum SongListenScript {
             }
 
             if let gist = effectiveGist(for: line, linesByIndex: linesByIndex), gist.isEmpty == false {
-                steps.append(.speech(SongListenSegment(lineIndex: line.index, kind: .translation, text: ttsFriendlyText(gist), language: .english)))
+                let spoken = effectiveValue(for: line, linesByIndex: linesByIndex, field: { $0.spokenGist ?? $0.gist }) ?? gist
+                steps.append(.speech(SongListenSegment(
+                    lineIndex: line.index,
+                    kind: .translation,
+                    text: gist,
+                    language: .english,
+                    spokenText: ttsFriendlyText(spoken)
+                )))
             }
 
             // Each word: the singer's own snippet (when the line's alignment brackets it), then the
@@ -105,7 +112,7 @@ nonisolated enum SongListenScript {
                         kind: .wordDefinition,
                         text: definition,
                         language: .english,
-                        spokenText: ttsFriendlyText(definition),
+                        spokenText: ttsFriendlyText(word.spokenDefinition.map(SongDefinitionCleaner.clean) ?? definition),
                         wordIndex: wordIndex
                     )))
                 }
@@ -113,7 +120,7 @@ nonisolated enum SongListenScript {
 
             // The pattern-bank note (displayed by SongLineCard.patternNote), unless the options
             // menu hides patterns.
-            if visibility.showsPatterns, let pattern = effectivePatternNote(for: line, linesByIndex: linesByIndex), pattern.isEmpty == false {
+            if visibility.showsPatterns, let pattern = effectiveSpokenPatternNote(for: line, linesByIndex: linesByIndex), pattern.isEmpty == false {
                 let cleaned = SongLineCard.stripInlineMarkdown(SongLineCard.strippingPatternToBankPrefix(pattern))
                 if cleaned.isEmpty == false {
                     steps.append(.speech(SongListenSegment(lineIndex: line.index, kind: .patternNote, text: "Pattern to bank: \(ttsFriendlyText(cleaned))", language: .english)))
@@ -169,9 +176,10 @@ nonisolated enum SongListenScript {
         return text.replacingOccurrences(of: #"(\w)/(\w)"#, with: "$1 or $2", options: .regularExpression)
     }
 
-    // Same "own value, else the referenced line's value" rule as SongLineCard.effectiveGrammarNote.
-    private static func effectivePatternNote(for line: SongLine, linesByIndex: [Int: SongLine]) -> String? {
-        effectiveValue(for: line, linesByIndex: linesByIndex, field: \.grammarNote)
+    // Same "own value, else the referenced line's value" rule as SongLineCard.effectiveGrammarNote,
+    // as narration says it.
+    private static func effectiveSpokenPatternNote(for line: SongLine, linesByIndex: [Int: SongLine]) -> String? {
+        effectiveValue(for: line, linesByIndex: linesByIndex, field: { $0.spokenGrammarNote ?? $0.grammarNote })
     }
 
     // Same "own value, else the referenced line's value" rule as SongLineCard.effectiveGist.
@@ -179,8 +187,8 @@ nonisolated enum SongListenScript {
         effectiveValue(for: line, linesByIndex: linesByIndex, field: \.gist)
     }
 
-    // Shared "own value, else the referenced line's value" rule behind effectivePatternNote and
-    // effectiveGist — they differ only in which SongLine field they read.
+    // Shared "own value, else the referenced line's value" rule behind effectiveSpokenPatternNote
+    // and effectiveGist — they differ only in which SongLine field they read.
     private static func effectiveValue(
         for line: SongLine,
         linesByIndex: [Int: SongLine],

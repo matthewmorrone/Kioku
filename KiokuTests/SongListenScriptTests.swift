@@ -250,4 +250,37 @@ final class SongListenScriptTests: XCTestCase {
         XCTAssertTrue(firstOnly.contains("2:translation:Evening calm again."))
     }
 
+    // Romaji the model marked is spoken as kana, English look-alikes included, while the gist's step
+    // still carries the text the card shows. A repeat borrows the spoken version along with the shown one.
+    func testMarkedRomajiIsSpokenAsKana() throws {
+        let lines = try SongBreakdownParser().parse(markdown: """
+        **Line 1: 泣いたまま**
+        *naita mama*
+
+        - **まま** (mama) — as is, like {sono mama}
+
+        **Gist:** Still in tears, {naita mama}.
+
+        Pattern to bank: a verb plus {mama} means staying that way.
+
+        ---
+
+        **Line 2: 泣いたまま**
+        = line 1
+        """)
+        let segments = SongListenScript.build(from: breakdown(lines: lines)).compactMap { step -> SongListenSegment? in
+            if case .speech(let segment) = step { return segment } else { return nil }
+        }
+        for index in [1, 2] {
+            let line = segments.filter { $0.lineIndex == index }
+            let gist = line.first { $0.kind == .translation }
+            XCTAssertEqual(gist?.text, "Still in tears, naita mama.")
+            XCTAssertEqual(gist?.spokenText, "Still in tears, ないた まま.")
+            let definition = line.first { $0.kind == .wordDefinition }
+            XCTAssertEqual(definition?.text, "as is, like sono mama")
+            XCTAssertEqual(definition?.spokenText, "as is, like その まま")
+            let note = line.first { $0.kind == .patternNote }
+            XCTAssertEqual(note?.text, "Pattern to bank: a verb plus まま means staying that way.")
+        }
+    }
 }

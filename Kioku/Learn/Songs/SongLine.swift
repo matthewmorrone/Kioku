@@ -31,6 +31,10 @@ nonisolated struct SongLine: Codable, Equatable, Identifiable, Sendable {
     // lines), still waiting in the Breakdown's fix list; one leaves when it's fixed or ignored. Nil
     // when there are none, or for breakdowns generated without them.
     var fixes: [SongLineFix]? = nil
+    // The gist and the pattern note as narration says them, their marked romaji as kana
+    // (SongRomajiMarks). Nil when nothing in them is marked: the shown text is spoken.
+    var spokenGist: String? = nil
+    var spokenGrammarNote: String? = nil
 
     var id: Int { index }
 
