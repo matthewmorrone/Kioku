@@ -123,22 +123,6 @@ struct SongLineCard: View {
         listenHighlight?.kind == kind
     }
 
-    // Whether listen-along is speaking this word's surface or definition right now. Matched
-    // by text, since the segment carries no word identity — the same text the script was
-    // built from (SongListenScript), so a repeated word tints on each occurrence.
-    private func isSpeaking(_ word: SongWord) -> Bool {
-        guard let listenHighlight else { return false }
-        switch listenHighlight.kind {
-        case .wordSurface:
-            return listenHighlight.text == word.surface.trimmingCharacters(in: .whitespacesAndNewlines)
-        case .wordDefinition:
-            return listenHighlight.text == SongDefinitionCleaner.clean(word.definition)
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-        case .sentence, .translation, .patternNote:
-            return false
-        }
-    }
-
     // Row tint for whatever listen-along is speaking. Applied behind the sentence, gist, or
     // word row; clear otherwise so the layout never shifts when the highlight moves.
     private func speakingBackground(_ isActive: Bool) -> some View {
@@ -353,7 +337,7 @@ struct SongLineCard: View {
         if let progress = listenSentenceProgress {
             return Self.estimatedActiveWordRange(progress: progress, segmentationRanges: cache.segmentationRanges, in: line.original)
         }
-        guard let index = words.firstIndex(where: { isSpeaking($0) }) else { return nil }
+        guard let index = listenHighlight?.wordIndex, words.indices.contains(index) else { return nil }
         return SongLineSegmentWords.ranges(of: words, in: line.original)[index]
     }
 
@@ -485,10 +469,11 @@ struct SongLineCard: View {
         .padding(.top, 2)
     }
 
-    // The scroll id of a word's gloss in a line's card — shared by SongLineSegmentsView, which
+    // The scroll id of a word's gloss in a line's card, by the word's place in `words` so a word
+    // listed twice in the line has one id per row — shared by SongLineSegmentsView, which
     // tags the gloss, and the Breakdown view that scrolls to it.
-    static func wordRowID(lineIndex: Int, surface: String) -> String {
-        "word-\(lineIndex)-\(surface)"
+    static func wordRowID(lineIndex: Int, wordIndex: Int) -> String {
+        "word-\(lineIndex)-\(wordIndex)"
     }
 
     // The model's note on where its word split or a reading differs from the app's (prompt

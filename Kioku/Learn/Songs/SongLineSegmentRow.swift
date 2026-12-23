@@ -7,6 +7,8 @@ struct SongLineSegmentRow: Equatable {
     // Locations of the row's segment pieces, in line order.
     let pieceLocations: [Int]
     let words: [SongWord]
+    // Each of `words`' places in the line's shown words, for its gloss's scroll id.
+    let wordIndices: [Int]
 }
 
 // Where a split-layout child goes (SongLineSplitLayout): its row, and what it is in that row.

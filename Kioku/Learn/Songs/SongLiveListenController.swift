@@ -287,7 +287,7 @@ final class SongLiveListenController: NSObject, ObservableObject {
         switch step {
         case .speech(let segment): return segment.lineIndex
         case .clip(let lineIndex, _, _): return lineIndex
-        case .wordClip(let lineIndex, _, _, _): return lineIndex
+        case .wordClip(let lineIndex, _, _, _, _): return lineIndex
         }
     }
 
@@ -311,8 +311,8 @@ final class SongLiveListenController: NSObject, ObservableObject {
             return segment
         case .clip(let lineIndex, _, _):
             return SongListenSegment(lineIndex: lineIndex, kind: .sentence, text: originalByLineIndex[lineIndex] ?? "", language: .japanese)
-        case .wordClip(let lineIndex, let surface, _, _):
-            return SongListenSegment(lineIndex: lineIndex, kind: .wordSurface, text: surface, language: .japanese)
+        case .wordClip(let lineIndex, let wordIndex, let surface, _, _):
+            return SongListenSegment(lineIndex: lineIndex, kind: .wordSurface, text: surface, language: .japanese, wordIndex: wordIndex)
         }
     }
 
@@ -354,7 +354,7 @@ final class SongLiveListenController: NSObject, ObservableObject {
         case .clip(let lineIndex, let startMs, let endMs):
             sentenceProgress = nil
             runClip(startMs: startMs, endMs: endMs, followingLine: lineIndex)
-        case .wordClip(_, _, let startMs, let endMs):
+        case .wordClip(_, _, _, let startMs, let endMs):
             sentenceProgress = nil
             runClip(startMs: startMs, endMs: endMs, followingLine: nil)
         }

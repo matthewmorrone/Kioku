@@ -110,7 +110,9 @@ extension SongStepperView {
         }
         switch segment.kind {
         case .wordSurface:
-            listenWordFocus = SongWordFocus(lineIndex: segment.lineIndex, surface: segment.text)
+            listenWordFocus = segment.wordIndex.map {
+                SongWordFocus(lineIndex: segment.lineIndex, wordIndex: $0, surface: segment.text)
+            }
         case .wordDefinition:
             if listenWordFocus?.lineIndex != segment.lineIndex { listenWordFocus = nil }
         case .sentence, .translation, .patternNote:
@@ -132,7 +134,7 @@ extension SongStepperView {
         }
         guard let item = items.first(where: { $0.line.index == lineIndex }) else { return }
         expandedByLineIndex.insert(lineIndex)
-        let rowID = listenWordFocus.map { SongLineCard.wordRowID(lineIndex: lineIndex, surface: $0.surface) }
+        let rowID = listenWordFocus.map { SongLineCard.wordRowID(lineIndex: lineIndex, wordIndex: $0.wordIndex) }
         withAnimation(.easeInOut(duration: 0.3)) {
             proxy.scrollTo(item.id, anchor: .center)
         } completion: {

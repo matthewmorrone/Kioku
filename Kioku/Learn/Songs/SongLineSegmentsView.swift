@@ -103,7 +103,6 @@ struct SongLineSegmentsView<Sentence: View>: View {
             uniquingKeysWith: { first, _ in first }
         )
         let shownPieces = isSplit ? pieces.filter { rowByLocation[$0.location] != nil } : pieces
-        let glossIDs = glossScrollIDs()
         return layout {
             // Row bands first, so they draw behind the segments and glosses.
             if isSplit {
@@ -122,7 +121,7 @@ struct SongLineSegmentsView<Sentence: View>: View {
             }
             if isSplit {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                    glosses(row.words, ids: glossIDs[index])
+                    glosses(row)
                         .layoutValue(key: SongLineSplitSlotKey.self, value: SongLineSplitSlot(row: index, role: .gloss))
                         .transition(.opacity)
                 }
@@ -146,22 +145,6 @@ struct SongLineSegmentsView<Sentence: View>: View {
         return pieces.contains { piece in
             row.pieceLocations.contains(piece.location)
                 && NSIntersectionRange(range, NSRange(location: piece.location, length: (piece.cache.sourceText as NSString).length)).length > 0
-        }
-    }
-
-    // Scroll ids for each row's glosses, in order: a surface's first gloss in the line gets the id
-    // SongLineCard.wordRowID names, so the mini player can scroll to it; later repeats get a
-    // positional id that can't collide with it.
-    private func glossScrollIDs() -> [[String]] {
-        var seen: Set<String> = []
-        var ordinal = 0
-        return rows.map { row in
-            row.words.map { word in
-                let surface = word.surface.trimmingCharacters(in: .whitespacesAndNewlines)
-                ordinal += 1
-                guard seen.insert(surface).inserted else { return "word-\(lineIndex)-#\(ordinal)" }
-                return SongLineCard.wordRowID(lineIndex: lineIndex, surface: surface)
-            }
         }
     }
 
@@ -202,13 +185,13 @@ struct SongLineSegmentsView<Sentence: View>: View {
     }
 
     // The glosses for one row's words, the first on the segments' baseline, each tagged with
-    // its scroll id. Tapping one opens that word's lookup.
-    private func glosses(_ words: [SongWord], ids: [String]) -> some View {
+    // the scroll id the mini player scrolls to. Tapping one opens that word's lookup.
+    private func glosses(_ row: SongLineSegmentRow) -> some View {
         let geometry = RenderGeometry.resolve(textSize: Double(textSize), userLineSpacing: 4, furiganaGap: furiganaGap)
         let glossFont = UIFont.preferredFont(forTextStyle: .callout)
         let baselineOffset = geometry.topInset + ReadingFont.body(size: textSize).ascender - glossFont.ascender
         return VStack(alignment: .leading, spacing: 4) {
-            ForEach(Array(words.enumerated()), id: \.offset) { offset, word in
+            ForEach(Array(zip(row.wordIndices, row.words)), id: \.0) { wordIndex, word in
                 Button {
                     onWordTapped(word)
                 } label: {
@@ -221,7 +204,7 @@ struct SongLineSegmentsView<Sentence: View>: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .id(offset < ids.count ? ids[offset] : "word-\(lineIndex)-\(word.surface)-\(offset)")
+                .id(SongLineCard.wordRowID(lineIndex: lineIndex, wordIndex: wordIndex))
                 .accessibilityHint("Look up \(word.surface)")
             }
         }

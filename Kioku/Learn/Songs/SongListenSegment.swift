@@ -14,12 +14,15 @@ nonisolated struct SongListenSegment: Equatable, Sendable {
     let text: String
     let language: SongListenLanguage
     // When non-nil, this is what actually gets synthesized instead of `text` — `text` stays
-    // the display/cue form (SongLineCard's highlight-matching compares against it, e.g.
+    // the display form (the mini player shows it, e.g.
     // `word.surface`), while `spokenText` carries a pronunciation-correct substitute (kana
     // converted from the LLM's own resolved romaji) for a Japanese kanji surface whose reading
     // AVSpeechSynthesizer would otherwise have to guess. See
     // SongListenScript.spokenReading(original:romaji:).
     var spokenText: String? = nil
+    // For a word's surface or definition: the word's place in the line's shown words
+    // (SongLineCard.words), so a word listed twice in a line highlights where it's being read.
+    var wordIndex: Int? = nil
 }
 
 // What role a segment plays within its line — drives the gap SongLiveListenController waits
@@ -43,12 +46,12 @@ nonisolated enum SongListenLanguage: Equatable, Sendable {
 // One step in the listen-along script: a spoken segment, a slice of the song's own source
 // audio for a whole sung line, or a slice for one sung word. Kept distinct from
 // SongListenSegment rather than adding clip cases there — a clip has no TTS `language`, just a
-// time range into a different file. A word clip carries its surface so the word's row
+// time range into a different file. A word clip carries its word's place and surface so the word's row
 // highlights while it plays, exactly as a synthesized `.wordSurface` segment would.
 nonisolated enum SongListenStep: Equatable, Sendable {
     case speech(SongListenSegment)
     case clip(lineIndex: Int, startMs: Int, endMs: Int)
-    case wordClip(lineIndex: Int, surface: String, startMs: Int, endMs: Int)
+    case wordClip(lineIndex: Int, wordIndex: Int, surface: String, startMs: Int, endMs: Int)
 }
 
 // One same-language stretch of a segment's text, produced by SongListenLanguageRuns. A gist

@@ -74,7 +74,8 @@ nonisolated enum SongListenScript {
             // the snippet, or the reading when there's no snippet. `searchFrom` walks the cue text
             // forward so a word sung twice maps in order.
             var searchFrom = 0
-            for word in uncovered?[line.index] ?? effectiveWords(for: line, linesByIndex: linesByIndex, visibility: visibility) {
+            let words = uncovered?[line.index] ?? effectiveWords(for: line, linesByIndex: linesByIndex, visibility: visibility)
+            for (wordIndex, word) in words.enumerated() {
                 let surface = word.surface.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard surface.isEmpty == false else { continue }
                 let spoken = SongListenSegment(
@@ -82,12 +83,13 @@ nonisolated enum SongListenScript {
                     kind: .wordSurface,
                     text: surface,
                     language: .japanese,
-                    spokenText: spokenReading(original: surface, romaji: word.sungRomaji)
+                    spokenText: spokenReading(original: surface, romaji: word.sungRomaji),
+                    wordIndex: wordIndex
                 )
 
                 if let cue = lineCues[line.index], let lineEndMs = lineRanges[line.index]?.endMs,
                    let located = SongWordClipLocator.locate(surface, in: cue, lineEndMs: lineEndMs, searchFrom: searchFrom) {
-                    let clip = SongListenStep.wordClip(lineIndex: line.index, surface: surface, startMs: located.startMs, endMs: located.endMs)
+                    let clip = SongListenStep.wordClip(lineIndex: line.index, wordIndex: wordIndex, surface: surface, startMs: located.startMs, endMs: located.endMs)
                     steps.append(contentsOf: Array(repeating: clip, count: max(1, wordRepeatCount)))
                     steps.append(.speech(spoken))
                     searchFrom = located.nextSearchFrom
@@ -95,8 +97,7 @@ nonisolated enum SongListenScript {
                     steps.append(contentsOf: Array(repeating: .speech(spoken), count: max(1, wordRepeatCount)))
                 }
 
-                // `text` is the displayed definition, which SongLineCard matches to tint the row;
-                // the TTS-friendly rewrite is only what's spoken.
+                // `text` is the displayed definition; the TTS-friendly rewrite is only what's spoken.
                 let definition = SongDefinitionCleaner.clean(word.definition)
                 if definition.isEmpty == false {
                     steps.append(.speech(SongListenSegment(
@@ -104,7 +105,8 @@ nonisolated enum SongListenScript {
                         kind: .wordDefinition,
                         text: definition,
                         language: .english,
-                        spokenText: ttsFriendlyText(definition)
+                        spokenText: ttsFriendlyText(definition),
+                        wordIndex: wordIndex
                     )))
                 }
             }
@@ -211,7 +213,7 @@ nonisolated enum SongListenScript {
         switch step {
         case .speech(let segment): return segment.lineIndex
         case .clip(let lineIndex, _, _): return lineIndex
-        case .wordClip(let lineIndex, _, _, _): return lineIndex
+        case .wordClip(let lineIndex, _, _, _, _): return lineIndex
         }
     }
 
