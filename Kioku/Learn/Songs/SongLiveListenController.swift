@@ -91,6 +91,9 @@ final class SongLiveListenController: NSObject, ObservableObject {
     // SongListenLanguageRuns) and which one is in flight.
     private var pendingRuns: [SongListenSegmentRun] = []
     private var pendingRunIndex = 0
+    // The utterance being spoken, so one cut off by a skip can't report itself finished and move the
+    // new line along.
+    private var activeUtterance: AVSpeechUtterance?
     // Character length of the full spoken text for the active single-run sentence step, so a
     // live `willSpeak` character range can be turned into a 0...1 fraction.
     private var activeSpokenTextLength = 0
@@ -212,32 +215,34 @@ final class SongLiveListenController: NSObject, ObservableObject {
     // step from its start is fine; there is no mid-utterance resume).
     func play() {
         guard steps.isEmpty == false else { return }
-        stopAfterLineIndex = nil
-        beginSession()
-        guard lastError == nil else { return }
-        advance(startingAt: currentStepIndex)
+        start(at: currentStepIndex, stoppingAfterLine: nil)
     }
 
     // Plays just one line's steps (its clip, sentence, gist, and words) and stops there. On
     // the line currently parked as `currentSegment` (e.g. paused mid-line), resumes from that
     // step; on any other line, starts from its first step.
     func playLine(_ lineIndex: Int) {
-        guard let start = resumeIndex(forLine: lineIndex) else { return }
-        stopAfterLineIndex = lineIndex
-        beginSession()
-        guard lastError == nil else { return }
-        advance(startingAt: start)
+        guard let index = resumeIndex(forLine: lineIndex) else { return }
+        start(at: index, stoppingAfterLine: lineIndex)
     }
 
     // Plays from one line onward through the rest of the script — the mini player's play when
     // lines aren't set to pause, so it carries on the way the toolbar's play-all does. Resumes
     // mid-line the same way `playLine` does.
     func play(fromLine lineIndex: Int) {
-        guard let start = resumeIndex(forLine: lineIndex) else { return }
-        stopAfterLineIndex = nil
+        guard let index = resumeIndex(forLine: lineIndex) else { return }
+        start(at: index, stoppingAfterLine: nil)
+    }
+
+    // The one way playback starts. Pausing first silences the step in flight: the voice and the clip
+    // player are separate sounds, so a new line's clip would otherwise play over the old line's
+    // voice, and the old step's timer would go on to cut the new line short.
+    private func start(at index: Int, stoppingAfterLine lineIndex: Int?) {
+        pause()
+        stopAfterLineIndex = lineIndex
         beginSession()
         guard lastError == nil else { return }
-        advance(startingAt: start)
+        advance(startingAt: index)
     }
 
     // Where playing `lineIndex` should start: the parked step when playback stopped inside that
@@ -465,13 +470,14 @@ final class SongLiveListenController: NSObject, ObservableObject {
         let run = pendingRuns[pendingRunIndex]
         let utterance = AVSpeechUtterance(string: run.text)
         utterance.voice = run.language == .japanese ? japaneseVoice : englishVoice
+        activeUtterance = utterance
         synthesizer.speak(utterance)
     }
 
     // A run finished: move to the next run in this segment (a brief inter-voice beat), or complete the whole step once the last run
-    // is done.
-    private func handleUtteranceFinished() {
-        guard isPlaying else { return }
+    // is done. Ignores any utterance but the one being spoken.
+    private func handleUtteranceFinished(_ finished: ObjectIdentifier) {
+        guard isPlaying, let activeUtterance, ObjectIdentifier(activeUtterance) == finished else { return }
         pendingRunIndex += 1
         if pendingRunIndex < pendingRuns.count {
             let item = DispatchWorkItem { [weak self] in
@@ -631,12 +637,12 @@ final class SongLiveListenController: NSObject, ObservableObject {
 extension SongLiveListenController: AVSpeechSynthesizerDelegate {
     // Hops back onto the main actor to advance the script once an utterance completes.
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        Task { @MainActor [weak self] in self?.handleUtteranceFinished() }
+        let finished = ObjectIdentifier(utterance)
+        Task { @MainActor [weak self] in self?.handleUtteranceFinished(finished) }
     }
 
-    // Cancellation is always our own doing (pause/stop), which already set `isPlaying` false
-    // before calling `stopSpeaking` — `handleUtteranceFinished`'s own guard makes this a no-op,
-    // so nothing further is needed here.
+    // Cancellation is always our own doing (pause, stop, or starting another line), and whatever
+    // comes next is already decided there, so nothing further is needed here.
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
     }
 
