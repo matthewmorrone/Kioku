@@ -225,7 +225,7 @@ final class SongBreakdownStore: ObservableObject {
     // `providerLabel` is supplied by the caller so the loading view can show "via Claude"
     // / "via OpenAI" / "stub mode" using the same lookup it would have used inline. It is
     // a UI-only label and has no effect on dispatch.
-    func startGeneration(forNoteID id: UUID, lyrics: String, userNote: String = "", segmentation: String = "", repairing plan: SongBreakdownRepairPlan? = nil, providerLabel: String) {
+    func startGeneration(forNoteID id: UUID, lyrics: String, noteTitle: String = "", userNote: String = "", segmentation: String = "", repairing plan: SongBreakdownRepairPlan? = nil, providerLabel: String) {
         if generationTasksByNoteID[id] != nil { return }
         generationStateByNoteID[id] = .running(startedAt: Date(), providerLabel: providerLabel, partialLines: [])
         let task = Task { @MainActor [weak self] in
@@ -234,6 +234,7 @@ final class SongBreakdownStore: ObservableObject {
                 let breakdown = try await self.service.generate(
                     noteID: id,
                     lyrics: lyrics,
+                    noteTitle: noteTitle,
                     userNote: userNote,
                     segmentation: segmentation,
                     // A repair writes only a few lines, so streaming them would replace the whole
@@ -263,6 +264,7 @@ final class SongBreakdownStore: ObservableObject {
         startGeneration(
             forNoteID: note.id,
             lyrics: note.content,
+            noteTitle: note.title,
             userNote: SongBreakdownUserNote.note(forNoteID: note.id),
             segmentation: segmentation,
             providerLabel: providerLabel
@@ -286,6 +288,7 @@ final class SongBreakdownStore: ObservableObject {
         startGeneration(
             forNoteID: note.id,
             lyrics: note.content,
+            noteTitle: note.title,
             userNote: [saved, instruction].filter { $0.isEmpty == false }.joined(separator: "\n\n"),
             segmentation: segmentation,
             repairing: plan,
