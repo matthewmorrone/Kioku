@@ -18,14 +18,17 @@ nonisolated extension SongLine {
             romaji: romaji,
             words: words.map { word in
                 SongWord(surface: corrected(word.surface), sungRomaji: word.sungRomaji,
-                         definition: word.definition, grammarTag: word.grammarTag)
+                         definition: word.definition, grammarTag: word.grammarTag,
+                         spokenDefinition: word.spokenDefinition)
             },
             gist: gist,
             grammarNote: grammarNote,
             reference: reference,
             isVocalization: isVocalization,
             segmentationNote: segmentationNote,
-            fixes: remaining.isEmpty ? nil : remaining
+            fixes: remaining.isEmpty ? nil : remaining,
+            spokenGist: spokenGist,
+            spokenGrammarNote: spokenGrammarNote
         )
     }
 }

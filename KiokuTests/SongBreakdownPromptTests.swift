@@ -45,7 +45,7 @@ final class SongBreakdownPromptTests: XCTestCase {
         let outputs = SongBreakdownPrompt.staticInstructions()
             .components(separatedBy: "\n<output>\n").dropFirst()
             .compactMap { $0.components(separatedBy: "\n</output>").first }
-        XCTAssertEqual(outputs.count, 16)
+        XCTAssertEqual(outputs.count, 17)
         for output in outputs {
             let rows = output.components(separatedBy: "\n")
             let lines = try SongBreakdownParser().parse(markdown: output)
@@ -54,6 +54,8 @@ final class SongBreakdownPromptTests: XCTestCase {
             XCTAssertEqual(words.count, rows.filter { $0.hasPrefix("- ") }.count, output)
             XCTAssertEqual(lines.flatMap { $0.fixes ?? [] }.count, rows.filter { $0.hasPrefix("**Fix:**") }.count, output)
             XCTAssertTrue(words.allSatisfy { $0.sungRomaji.isEmpty == false && $0.definition.isEmpty == false }, output)
+            let shown = words.map(\.definition) + lines.flatMap { [$0.gist, $0.grammarNote, $0.romaji].compactMap { $0 } }
+            XCTAssertFalse(shown.contains { $0.contains("{") || $0.contains("}") }, output)
             for line in lines {
                 XCTAssertTrue(line.gist?.isEmpty == false || line.reference != nil, output)
                 XCTAssertTrue(line.grammarNote?.hasPrefix("Pattern to bank:") ?? true, output)

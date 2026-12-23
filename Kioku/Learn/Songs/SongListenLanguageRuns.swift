@@ -11,7 +11,8 @@ import Foundation
 // letters → English, everything else (spaces, ASCII punctuation, digits) is neutral and
 // simply stays attached to whichever run it sits in. Neutral text before the first classified
 // character is carried into the first run. Text with no classified characters at all is one
-// run in `defaultLanguage`.
+// run in `defaultLanguage`. Romaji inside English text is turned into kana first
+// (SongNarrationRomaji), so it lands in a Japanese run too.
 //
 // `nonisolated`: a pure text transform called from both the `nonisolated` SongListenScript
 // context and the `@MainActor` SongLiveListenController.
@@ -29,12 +30,13 @@ nonisolated enum SongListenLanguageRuns {
     // punctuation like "(" (not whitespace, so appendRun's trim wouldn't strip it) would stick
     // to the wrong run. `pendingNeutral` losslessly holds this until that decision can be made.
     static func split(_ text: String, defaultLanguage: SongListenLanguage) -> [SongListenSegmentRun] {
+        let spoken = defaultLanguage == .english ? SongNarrationRomaji.kana(in: text) : text
         var runs: [SongListenSegmentRun] = []
         var currentText = ""
         var currentLanguage: SongListenLanguage? = nil
         var pendingNeutral = ""
 
-        for character in text {
+        for character in spoken {
             guard let language = classify(character) else {
                 pendingNeutral.append(character)
                 continue
@@ -88,7 +90,7 @@ nonisolated enum SongListenLanguageRuns {
     }
 
     // ASCII and Latin-1 letters (so "Lumière" and "Chénon" classify as one English run).
-    private static func isLatinLetter(_ scalar: Unicode.Scalar) -> Bool {
+    static func isLatinLetter(_ scalar: Unicode.Scalar) -> Bool {
         let value = scalar.value
         return (0x41...0x5A).contains(value)
             || (0x61...0x7A).contains(value)

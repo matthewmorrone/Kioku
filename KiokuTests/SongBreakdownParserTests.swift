@@ -423,4 +423,42 @@ final class SongBreakdownParserTests: XCTestCase {
         XCTAssertNil(line.grammarNote)
         XCTAssertEqual(line.words.count, 3)
     }
+
+    // The braces around quoted romaji never reach the shown text; the spoken text has kana there.
+    // Text without a complete pair has no spoken version of its own.
+    func testRomajiMarksSplitShownAndSpokenText() throws {
+        let line = try XCTUnwrap(parser().parse(markdown: """
+        **Line 1: 酒を飲むまで**
+        *sake wo nomu made*
+
+        - **酒** (sake) — alcohol, or {Sake}
+        - **まで** (made) [particle] — until
+
+        **Segmentation:** {made} could join the verb.
+
+        **Gist:** Until I drink {sake.
+
+        Pattern to bank: {nomu made} is until drinking, and {破片} stays.
+        """).first)
+        XCTAssertEqual(line.words.map(\.definition), ["alcohol, or Sake", "until"])
+        XCTAssertEqual(line.words.map(\.spokenDefinition), ["alcohol, or さけ", nil])
+        XCTAssertEqual(line.segmentationNote, "made could join the verb.")
+        XCTAssertEqual(line.gist, "Until I drink sake.")
+        XCTAssertNil(line.spokenGist)
+        XCTAssertEqual(line.grammarNote, "Pattern to bank: nomu made is until drinking, and 破片 stays.")
+        XCTAssertEqual(line.spokenGrammarNote, "Pattern to bank: のむ まで is until drinking, and 破片 stays.")
+    }
+
+    // Resolving a fix keeps the spoken versions.
+    func testResolvingAFixKeepsSpokenText() throws {
+        let fix = try XCTUnwrap(SongLineFix(markup: "typo 弧独 → 孤独"))
+        let line = SongLine(
+            index: 1, original: "弧独", romaji: "kodoku",
+            words: [SongWord(surface: "弧独", sungRomaji: "kodoku", definition: "kodoku", spokenDefinition: "こどく")],
+            gist: "kodoku", grammarNote: "kodoku", reference: nil, fixes: [fix],
+            spokenGist: "こどく", spokenGrammarNote: "こどく"
+        ).resolving(fix, applied: true)
+        XCTAssertEqual(line.words.first?.surface, "孤独")
+        XCTAssertEqual([line.words.first?.spokenDefinition, line.spokenGist, line.spokenGrammarNote], ["こどく", "こどく", "こどく"])
+    }
 }

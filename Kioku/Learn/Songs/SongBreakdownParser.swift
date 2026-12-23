@@ -132,7 +132,7 @@ nonisolated final class SongBreakdownParser: Sendable {
                 continue
             }
             if let extracted = parseSegmentationNote(trimmed) {
-                segmentationNote = extracted.isEmpty ? nil : extracted
+                segmentationNote = extracted.isEmpty ? nil : SongRomajiMarks.removing(from: extracted)
                 continue
             }
             grammarParts.append(trimmed)
@@ -155,12 +155,14 @@ nonisolated final class SongBreakdownParser: Sendable {
             original: original,
             romaji: romaji,
             words: words,
-            gist: gist,
-            grammarNote: grammarNote,
+            gist: gist.map(SongRomajiMarks.removing),
+            grammarNote: grammarNote.map(SongRomajiMarks.removing),
             reference: reference,
             isVocalization: isVocalization ? true : nil,
             segmentationNote: segmentationNote,
-            fixes: fixes.isEmpty ? nil : fixes
+            fixes: fixes.isEmpty ? nil : fixes,
+            spokenGist: gist.flatMap(SongRomajiMarks.spoken),
+            spokenGrammarNote: grammarNote.flatMap(SongRomajiMarks.spoken)
         )
     }
 
@@ -264,17 +266,19 @@ nonisolated final class SongBreakdownParser: Sendable {
             }
         }
 
+        let spokenDefinition = SongRomajiMarks.spoken(remainder)
+        remainder = SongRomajiMarks.removing(from: remainder)
+
         // A model that writes `- **ほど** — (hodo)` puts the romaji where the gloss belongs. The
         // romaji is not a meaning, so it fills the romaji slot and the definition stays empty.
         if sungRomaji.isEmpty, remainder.hasPrefix("("), remainder.hasSuffix(")") {
             let inner = String(remainder.dropFirst().dropLast()).trimmingCharacters(in: .whitespaces)
             if inner.isEmpty == false, inner.count <= surface.count * 3, inner.unicodeScalars.allSatisfy({ $0.isASCII && ($0.properties.isAlphabetic || $0 == " " || $0 == "-" || $0 == "'") }) {
-                sungRomaji = inner
-                remainder = ""
+                return SongWord(surface: surface, sungRomaji: inner, definition: "", grammarTag: grammarTag)
             }
         }
 
-        return SongWord(surface: surface, sungRomaji: sungRomaji, definition: remainder, grammarTag: grammarTag)
+        return SongWord(surface: surface, sungRomaji: sungRomaji, definition: remainder, grammarTag: grammarTag, spokenDefinition: spokenDefinition)
     }
 
     // Splits a bullet body into its headword and the rest. The prompt asks for `**surface**`,

@@ -23,8 +23,21 @@ final class SongListenLanguageRunsTests: XCTestCase {
     // Japanese quoted inside an English definition is split out for the Japanese voice.
     func testJapaneseInsideEnglishGetsItsOwnRun() {
         let runs = SongListenLanguageRuns.split("\"I love you\", contracted 愛している (aishiteiru)", defaultLanguage: .english)
-        XCTAssertEqual(runs.map(\.language), [.english, .japanese, .english])
-        XCTAssertEqual(runs[1].text, "愛している")
+        XCTAssertEqual(runs.map(\.language), [.english, .japanese])
+        XCTAssertEqual(runs[1].text, "愛している (あいしている)")
+    }
+
+    // Romaji inside an English note is spoken as kana by the Japanese voice.
+    func testRomajiInsideEnglishGetsJapaneseRuns() {
+        let runs = SongListenLanguageRuns.split("normally read hahen, but it is sung kakera here.", defaultLanguage: .english)
+        XCTAssertEqual(runs.map(\.language), [.english, .japanese, .english, .japanese, .english])
+        XCTAssertEqual(runs.filter { $0.language == .japanese }.map(\.text), ["はへん", "かけら"])
+    }
+
+    // Latin letters in a sung line are the song's own English, never romaji.
+    func testLatinInsideJapaneseLineStaysEnglish() {
+        let runs = SongListenLanguageRuns.split("kiseki 君と", defaultLanguage: .japanese)
+        XCTAssertEqual(runs.map(\.language), [.english, .japanese])
     }
 
     // English inside a sung Japanese line is split out for the English voice.

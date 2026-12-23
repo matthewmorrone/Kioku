@@ -54,7 +54,9 @@ enum SongBreakdownRepair {
                 reference: line.reference.flatMap { remapped($0, through: oldToNew) },
                 isVocalization: line.isVocalization,
                 segmentationNote: line.segmentationNote,
-                fixes: line.fixes
+                fixes: line.fixes,
+                spokenGist: line.spokenGist,
+                spokenGrammarNote: line.spokenGrammarNote
             )
         }
         let matched = Set(reused.map(\.index))

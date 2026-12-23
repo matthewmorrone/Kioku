@@ -9,7 +9,8 @@ import Foundation
 // an example that names its rule. Examples and code comments cite rules by number, so add new
 // ones at the end instead of renumbering. SongBreakdownPromptTests parses every example output,
 // since consumers depend on that shape (Line N header, romaji italic line, dash bullets,
-// **Gist:** marker, --- section separator, "= line N" / "Parallel to line N" references).
+// **Gist:** marker, --- section separator, "= line N" / "Parallel to line N" references,
+// {braces} around quoted romaji).
 enum SongBreakdownPrompt {
     static let lyricsMarker: String = "[paste lyrics here]"
 
@@ -98,6 +99,8 @@ enum SongBreakdownPrompt {
            - 10a. Join alternatives with "or" rather than a slash.
            - 10b. Avoid stacking parentheticals inside a single definition.
            - 10c. Prefer short declarative sentences over dense noun-phrase strings.
+           - 10d. Put curly braces around all romaji you write inside English text (a definition, a gist, a Segmentation line, a pattern-to-bank note), so the narrator reads it with a Japanese voice: {romaji}. One pair holds a whole word or phrase. This matters most when the romaji is spelled like an English word. The reader never sees the braces.
+           - 10e. No braces around English, or around a Japanese word that English has borrowed and you are using as English. None in the header, the romaji line, the parentheses after a headword, or a Fix line.
 
         11. **Instructions for this song**: When the request includes an "Instructions for this song" section, follow it over every other rule here.
            - 11a. If it says to ignore lines, words, or kinds of words, leave them out entirely: no entry for an ignored line, no bullet for an ignored word.
@@ -325,11 +328,12 @@ enum SongBreakdownPrompt {
 
         **Gist:** Gathering up the pieces,
 
-        Pattern to bank: 破片 is normally read hahen, but it is sung kakera here.
+        Pattern to bank: 破片 is normally read {hahen}, but it is sung {kakera} here.
         </output>
         <why>
         - 2a (ii), 2b: you recognize the song and know how it sings the word, so that reading beats the listed one. 愛人 written but sung hito is the same case.
         - 2d: the mismatch is flagged in the note, and the listed reading gets a Fix.
+        - 10d: the note quotes two readings in romaji, so each is in braces.
         </why>
 
         ### Example 8: a sung reading you don't know
@@ -646,6 +650,30 @@ enum SongBreakdownPrompt {
         <why>
         - 13a: 弧 is a look-alike for 孤. The header and the headword stay as written, and the Fix carries the correction.
         - 12b, 12e: 離れないで is one word, but the bullets still follow the list. The Fix says how it should be joined.
+        </why>
+
+        ### Example 17: romaji that looks like English
+
+        <given>
+        ## Lyrics
+
+        泣いたまま眠る
+        </given>
+        <output>
+        **Line 1: 泣いたまま眠る**
+        *naita mama nemuru*
+
+        - **泣いた** (naita) — cried
+        - **まま** (mama) — as is, or in that same state
+        - **眠る** (nemuru) — to sleep
+
+        **Gist:** I fall asleep still in tears.
+
+        Pattern to bank: a past-tense verb plus {mama} means staying in that state, so {naita mama} is still crying.
+        </output>
+        <why>
+        - 10d: without braces the narrator would say the English word mama. {made}, {sake}, {are} and {dare} need them for the same reason. {naita mama} is one phrase, so it gets one pair.
+        - 10e: the romaji line and the (mama) after the headword are always read as Japanese, so they get none. Nor does karaoke in an English sentence.
         </why>
 
         The examples end here. Break down only the song that follows, without repeating the examples or their tags.
