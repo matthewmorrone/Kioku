@@ -12,24 +12,30 @@ enum SongLineSegmentWords {
         pieces: [SongLineSegmentPiece]
     ) -> [SongLineSegmentRow] {
         let pieceRanges = pieces.map { NSRange(location: $0.location, length: ($0.cache.sourceText as NSString).length) }
-        var groups: [(locations: Set<Int>, words: [SongWord])] = []
-        for (word, range) in zip(words, ranges(of: words, in: text)) where word.definition.isEmpty == false {
+        var groups: [(locations: Set<Int>, wordIndices: [Int])] = []
+        for (index, range) in ranges(of: words, in: text).enumerated() where words[index].definition.isEmpty == false {
             guard let found = range else { continue }
             let covered = Set(pieceRanges.filter { NSIntersectionRange($0, found).length > 0 }.map(\.location))
             guard covered.isEmpty == false else { continue }
             // Folds in every row this word's segments already belong to.
             let overlapping = groups.indices.filter { groups[$0].locations.isDisjoint(with: covered) == false }
-            var merged = (locations: covered, words: [SongWord]())
-            for index in overlapping {
-                merged.locations.formUnion(groups[index].locations)
-                merged.words.append(contentsOf: groups[index].words)
+            var merged = (locations: covered, wordIndices: [Int]())
+            for group in overlapping {
+                merged.locations.formUnion(groups[group].locations)
+                merged.wordIndices.append(contentsOf: groups[group].wordIndices)
             }
-            merged.words.append(word)
-            for index in overlapping.reversed() { groups.remove(at: index) }
+            merged.wordIndices.append(index)
+            for group in overlapping.reversed() { groups.remove(at: group) }
             groups.append(merged)
         }
         return groups
-            .map { SongLineSegmentRow(pieceLocations: $0.locations.sorted(), words: $0.words) }
+            .map { group in
+                SongLineSegmentRow(
+                    pieceLocations: group.locations.sorted(),
+                    words: group.wordIndices.map { words[$0] },
+                    wordIndices: group.wordIndices
+                )
+            }
             .sorted { ($0.pieceLocations.first ?? 0) < ($1.pieceLocations.first ?? 0) }
     }
 

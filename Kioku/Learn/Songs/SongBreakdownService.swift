@@ -25,8 +25,8 @@ final class SongBreakdownService {
         self.urlSession = urlSession ?? LLMStreamingClient.makeLongTimeoutSession()
     }
 
-    // `userNote` is the user's optional per-song guidance (see SongBreakdownUserNote) and
-    // `segmentation` the app's word split of the lyrics (SongBreakdownSegmentation); both are
+    // `noteTitle` is usually the song's title, `userNote` the user's optional per-song guidance
+    // (see SongBreakdownUserNote) and `segmentation` the app's word split of the lyrics (SongBreakdownSegmentation); all are
     // sent alongside the lyrics but never hashed, so changing them doesn't mark a breakdown stale.
     // Returns a SongBreakdown for the given note text. Stub mode parses the in-app stub field;
     // real mode dispatches to the active provider and parses the response markdown. Throws
@@ -38,6 +38,7 @@ final class SongBreakdownService {
     func generate(
         noteID: UUID,
         lyrics: String,
+        noteTitle: String = "",
         userNote: String = "",
         segmentation: String = "",
         onPartialLines: (@Sendable ([SongLine]) -> Void)? = nil
@@ -87,7 +88,7 @@ final class SongBreakdownService {
             }
             return try await generateViaAppleIntelligenceCloud(
                 noteID: noteID,
-                prompt: SongBreakdownPrompt.userTurn(lyrics: lyrics, userNote: userNote, segmentation: segmentation),
+                prompt: SongBreakdownPrompt.userTurn(lyrics: lyrics, noteTitle: noteTitle, userNote: userNote, segmentation: segmentation),
                 useDeepReasoning: provider == .appleIntelligenceCloudPro,
                 hash: hash,
                 startedAt: startedAt,
@@ -117,7 +118,7 @@ final class SongBreakdownService {
             raw = try await LLMStreamingClient.streamOpenAI(
                 apiKey: apiKey,
                 model: LLMSettings.openAIModel(),
-                messages: [["role": "user", "content": SongBreakdownPrompt.instantiated(withLyrics: lyrics, userNote: userNote, segmentation: segmentation)]],
+                messages: [["role": "user", "content": SongBreakdownPrompt.instantiated(withLyrics: lyrics, noteTitle: noteTitle, userNote: userNote, segmentation: segmentation)]],
                 maxTokens: 8192,
                 urlSession: urlSession,
                 onDelta: onDelta
@@ -126,8 +127,8 @@ final class SongBreakdownService {
         case .claude:
             // The large static instruction prompt goes as a cached system block
             // (cache_control: ephemeral) so it bills at ~0.1x on repeat calls; the per-song
-            // lyrics travel uncached in the user turn. The song instructions (~2400 tokens)
-            // clear the current Sonnet's 1024-token minimum cacheable prefix, so the marker takes effect.
+            // lyrics travel uncached in the user turn. The song instructions (several
+            // thousand tokens) clear the current Sonnet's 1024-token minimum cacheable prefix, so the marker takes effect.
             raw = try await LLMStreamingClient.streamClaude(
                 apiKey: apiKey,
                 model: LLMSettings.claudeModel(),
@@ -136,7 +137,7 @@ final class SongBreakdownService {
                     "text": SongBreakdownPrompt.staticInstructions(),
                     "cache_control": ["type": "ephemeral"]
                 ]],
-                userContent: SongBreakdownPrompt.userTurn(lyrics: lyrics, userNote: userNote, segmentation: segmentation),
+                userContent: SongBreakdownPrompt.userTurn(lyrics: lyrics, noteTitle: noteTitle, userNote: userNote, segmentation: segmentation),
                 maxTokens: 8192,
                 urlSession: urlSession,
                 onDelta: onDelta

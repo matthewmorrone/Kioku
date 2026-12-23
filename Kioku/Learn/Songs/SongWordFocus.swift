@@ -6,5 +6,7 @@ import Foundation
 // back to.
 nonisolated struct SongWordFocus: Equatable {
     let lineIndex: Int
+    // The word's place in the line's shown words, which tells a repeated word's rows apart.
+    let wordIndex: Int
     let surface: String
 }

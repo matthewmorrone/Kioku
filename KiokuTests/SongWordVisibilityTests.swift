@@ -31,10 +31,10 @@ final class SongWordVisibilityTests: XCTestCase {
         XCTAssertTrue(hideAll.shows(noun))
     }
 
-    // Words on KanaData.nonParticleWords (まで, ほど) stay visible even when a breakdown tags them [particle].
+    // Words on KanaData.nonParticleWords (まで, ほど, たびに) stay visible even when a breakdown tags them [particle].
     func testListedNonParticlesStayVisible() {
-        for surface in ["まで", "ほど"] {
-            let word = SongWord(surface: surface, sungRomaji: "", definition: "until / extent", grammarTag: "particle")
+        for surface in ["まで", "ほど", "たびに", "度に"] {
+            let word = SongWord(surface: surface, sungRomaji: "", definition: "until / extent / every time", grammarTag: "particle")
             XCTAssertTrue(hideAll.shows(word), surface)
         }
     }

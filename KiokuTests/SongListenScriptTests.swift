@@ -127,7 +127,7 @@ final class SongListenScriptTests: XCTestCase {
             switch step {
             case .speech(let s) where s.kind == .wordSurface: return "say:\(s.text)"
             case .speech(let s) where s.kind == .wordDefinition: return "def:\(s.text)"
-            case .wordClip(_, let surface, _, _): return "clip:\(surface)"
+            case .wordClip(_, _, let surface, _, _): return "clip:\(surface)"
             default: return nil
             }
         }
@@ -172,12 +172,34 @@ final class SongListenScriptTests: XCTestCase {
         )
         XCTAssertEqual(wordStepKinds(steps), ["clip:時間", "clip:時間", "say:時間", "def:time"])
         guard let clip = steps.first(where: { if case .wordClip = $0 { return true } else { return false } }),
-              case .wordClip(_, _, let startMs, let endMs) = clip else {
+              case .wordClip(_, _, _, let startMs, let endMs) = clip else {
             return XCTFail("expected a word clip")
         }
         // Last word of the line: runs from its onset to the line's end.
         XCTAssertEqual(startMs, 1900)
         XCTAssertEqual(endMs, 2600)
+    }
+
+    // A word listed twice in a line carries its own place each time, on its snippet, reading and
+    // definition alike, so the card highlights the occurrence being read and not the first one.
+    func testRepeatedWordCarriesItsOwnPlace() {
+        let fly = SongWord(surface: "飛び", sungRomaji: "", definition: "fly or leap")
+        let eternity = SongWord(surface: "永遠", sungRomaji: "", definition: "eternity")
+        let bd = breakdown(lines: [line(original: "飛び永遠飛び", words: [fly, eternity, fly])])
+        let cue = SubtitleCue(index: 1, startMs: 1000, endMs: 4000, text: "飛び永遠飛び", checkpoints: [
+            CueCharTiming(timeMs: 1000, charOffsetInCue: 0, charLength: 2),
+            CueCharTiming(timeMs: 2000, charOffsetInCue: 2, charLength: 2),
+            CueCharTiming(timeMs: 3000, charOffsetInCue: 4, charLength: 2),
+        ])
+        let steps = SongListenScript.build(from: bd, lineRanges: [1: (startMs: 1000, endMs: 4000)], lineCues: [1: cue])
+        let places = steps.compactMap { step -> Int? in
+            switch step {
+            case .speech(let segment): return segment.wordIndex
+            case .wordClip(_, let wordIndex, _, _, _): return wordIndex
+            case .clip: return nil
+            }
+        }
+        XCTAssertEqual(places, [0, 0, 0, 1, 1, 1, 2, 2, 2])
     }
 
     // No romaji available (nil, or the referenced-line fall-through never populated it) —
