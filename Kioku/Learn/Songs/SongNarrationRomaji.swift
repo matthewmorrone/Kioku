@@ -75,10 +75,13 @@ nonisolated enum SongNarrationRomaji {
         }
     }
 
-    // The word as hiragana, or nil when it is capitalized or has a sound romaji doesn't.
+    // The word as hiragana, or nil when it is capitalized or any of it isn't romaji, such as the
+    // apostrophe in "you're" (the one in "kon'ya" is part of the spelling).
     private static func reading(of word: Substring) -> String? {
         guard word.contains(where: \.isUppercase) == false else { return nil }
-        return RomajiToKana.convert(word.replacingOccurrences(of: "’", with: "'"))?.kana
+        guard let kana = RomajiToKana.convert(word.replacingOccurrences(of: "’", with: "'"))?.kana,
+              kana.unicodeScalars.allSatisfy(ScriptClassifier.isJapaneseScalar) else { return nil }
+        return kana
     }
 
     // The words of `text`: runs of Latin letters, with an apostrophe between two letters kept inside

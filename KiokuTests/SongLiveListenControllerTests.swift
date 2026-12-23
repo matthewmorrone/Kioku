@@ -19,15 +19,16 @@ final class SongLiveListenControllerTests: XCTestCase {
     }
 
     // Skipping from a half-second clip to a long one: past the point where the first clip's timer
-    // would have ended the line, the second line is still playing.
+    // would have ended the line, the second line is still playing. The second clip is far longer than
+    // the wait because the app launching alongside the tests can hold the main thread for seconds.
     func testSkippingEndsTheLineInProgress() async throws {
         let controller = SongLiveListenController()
         controller.configure(
             steps: [
                 .clip(lineIndex: 1, startMs: 0, endMs: 500),
-                .clip(lineIndex: 2, startMs: 500, endMs: 9500)
+                .clip(lineIndex: 2, startMs: 500, endMs: 59_500)
             ],
-            sourceAudioURL: try silentAudioFile(seconds: 10),
+            sourceAudioURL: try silentAudioFile(seconds: 60),
             originalByLineIndex: [1: "一", 2: "二"]
         )
         defer { controller.stop() }
