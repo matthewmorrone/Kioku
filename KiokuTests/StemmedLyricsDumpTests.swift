@@ -10,46 +10,16 @@ import XCTest
 @MainActor
 final class StemmedLyricsDumpTests: XCTestCase {
 
-    // Exact contents of ムーンライト伝説.txt (blank verse separators dropped).
-    private let lines: [String] = [
-        "ごめんね素直じゃなくて",
-        "夢の中なら言える",
-        "思考回路はショート寸前",
-        "今すぐ会いたいよ",
-        "泣きたくなるようなムーンライト",
-        "電話もできないミッドナイト",
-        "だって純情どうしよう",
-        "ハートは万華鏡",
-        "月の光に導かれ",
-        "何度も巡り会う",
-        "星座の瞬き数え",
-        "占う恋の行方",
-        "同じ地球に生まれたの",
-        "ミラクルロマンス",
-        "もう一度ふたりでウィークエンド",
-        "神様かなえてハッピーエンド",
-        "現在過去未来も",
-        "あなたに首ったけ",
-        "出会った時のなつかしい",
-        "まなざし忘れない",
-        "幾千万の星から",
-        "あなたを見つけられる",
-        "偶然もチャンスに換える",
-        "生き方が好きよ",
-        "不思議な奇跡クロスして",
-        "何度も巡り会う",
-        "星座の瞬き数え",
-        "占う恋の行方",
-        "同じ地球に生まれたの",
-        "ミラクルロマンス",
-        "信じているの",
-        "ミラクルロマンス",
-    ]
-
     func testDumpStemmedLyrics() throws {
         guard ProcessInfo.processInfo.environment["KIOKU_RUN_DUMPS"] != nil else {
             throw XCTSkip("Set KIOKU_RUN_DUMPS=1 to print this dump")
         }
+        guard let lyricsURL = Bundle(for: type(of: self)).url(forResource: "muunraito-densetsu.note", withExtension: "txt") else {
+            throw XCTSkip("Moonlight Densetsu's lyrics aren't in the test bundle.")
+        }
+        let lines = try String(contentsOf: lyricsURL, encoding: .utf8)
+            .components(separatedBy: .newlines)
+            .filter { $0.isEmpty == false }
         let resources = try TestReadResources.shared()
         let segmenter = resources.segmenter
 

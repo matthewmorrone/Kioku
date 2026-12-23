@@ -341,6 +341,7 @@
 				E3070AF22F4DFDB8005FD323 /* Frameworks */,
 				E3070AF32F4DFDB8005FD323 /* Resources */,
 				F5A9C1DB2F90000300ABCDEF /* Fetch Pinned Dictionary */,
+				F5A9C1DC2F90000400ABCDEF /* Copy Alignment Songs */,
 			);
 			buildRules = (
 			);
@@ -524,6 +525,26 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "# Download the pinned dictionary straight into the test bundle, never into the repo, when missing\n# or doesn't match the pin. Never regenerates: rebuilding the dictionary is a deliberate\n# Resources/generate_db.py run. The app itself downloads its dictionary at runtime.\nbash \"$SRCROOT/scripts/ensure_dictionary.sh\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/dictionary.sqlite\" || { echo \"error: ensure_dictionary.sh failed (could not download dictionary from its pinned GitHub Release)\" >&2; exit 1; }\n";
+		};
+		F5A9C1DC2F90000400ABCDEF /* Copy Alignment Songs */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Copy Alignment Songs";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/alignment-songs.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "bash \"$SRCROOT/scripts/ensure_alignment_fixtures.sh\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

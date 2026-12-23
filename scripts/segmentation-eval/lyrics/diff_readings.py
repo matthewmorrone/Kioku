@@ -11,15 +11,16 @@ sees, so a reading change can be net-positive there and still break a lyric (切
     python3 lyrics/diff_readings.py work/lyrics.txt work/lyrics.before work/lyrics.after
 
 Prints each changed reading as `kanji: before → after` with how many lines it changed on, never the
-lyric lines themselves.
+lyric lines themselves. The lines come from the private alignment-data repo, found at $ALIGNMENT_DATA or
+~/Projects/alignment.
 """
 import collections
 import json
 import os
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-REVIEW = os.path.join(HERE, 'review-corrected-2026-09-20.txt')
+DATA = os.environ.get('ALIGNMENT_DATA', os.path.expanduser('~/Projects/alignment'))
+REVIEW = os.path.join(DATA, 'segmentation', 'review-corrected-2026-09-20.txt')
 
 
 def lyric_lines():

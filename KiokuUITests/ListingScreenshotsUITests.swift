@@ -8,9 +8,10 @@ final class ListingScreenshotsUITests: KiokuUITestCase {
     let noteTitle = "さくら さくら"
     let noteText = "さくら\u{3000}さくら\nやよいの空は\n見わたす限り\nかすみか雲か\n匂いぞ\u{3000}出ずる\nいざや\u{3000}いざや\n見にゆかん"
 
-    // Moon Pride's lyrics and recording are the test fixtures in KiokuTests, read from the checkout
-    // and handed to the app as a seeded note. The recording is never played: the shot is taken on the
-    // untouched lyric view, so no sound comes out of the Mac.
+    // Moon Pride's lyrics and recording come from the private alignment-data repo, which
+    // scripts/ensure_alignment_fixtures.sh copies into build/alignment-fixtures; they are handed to
+    // the app as a seeded note. The recording is never played: the shot is taken on the untouched
+    // lyric view, so no sound comes out of the Mac.
     let karaokeTitle = "ムーンプライド"
 
     // Opens Moon Pride's lyrics so the karaoke screen is captured with its lines timed to the audio.
@@ -20,7 +21,10 @@ final class ListingScreenshotsUITests: KiokuUITestCase {
         let fixtures = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appendingPathComponent("KiokuTests/Fixtures/alignment")
+            .appendingPathComponent("build/alignment-fixtures")
+        guard FileManager.default.fileExists(atPath: fixtures.appendingPathComponent("muunpuraido.audio.mp3").path) else {
+            throw XCTSkip("Moon Pride isn't in build/alignment-fixtures; run scripts/ensure_alignment_fixtures.sh build/alignment-fixtures.")
+        }
         let lyrics = try String(contentsOf: fixtures.appendingPathComponent("muunpuraido.note.txt"), encoding: .utf8)
         let recording = fixtures.appendingPathComponent("muunpuraido.audio.mp3")
         let app = launchApp(extraEnvironment: [

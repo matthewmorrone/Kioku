@@ -44,6 +44,11 @@ jobs:
       - name: Decompress handwriting-ja.model
         run: bash scripts/ensure_handwriting_model.sh
 
+      # Moon Pride for the karaoke shot. The song is in a private repo, so without access to it the
+      # script copies nothing and that one test skips.
+      - name: Copy alignment songs
+        run: bash scripts/ensure_alignment_fixtures.sh build/alignment-fixtures
+
       # Built for the destination tests.yml uses, so the restored products match; the test then
       # runs on the Pro Max, the same simulator architecture.
       - name: Build for testing

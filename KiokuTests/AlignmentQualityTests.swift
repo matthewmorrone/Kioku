@@ -11,8 +11,9 @@ import XCTest
 // (see .github/workflows/tests.yml). Each test self-skips when its fixture isn't in the test
 // bundle.
 //
-// Fixtures live flat in KiokuTests/Fixtures/alignment/ (a synchronized group, so new files are
-// bundled on the next build), named `<fixture>.<part>.<ext>`:
+// Fixtures are copyrighted songs, so they live in the private alignment-data repo and
+// scripts/ensure_alignment_fixtures.sh copies them into the test bundle at build time. They are
+// flat, named `<fixture>.<part>.<ext>`:
 //   - <fixture>.audio.mp3 (or .m4a/.wav)   the source audio
 //   - <fixture>.note.txt                   the lyric script (one line per expected cue)
 //   - <fixture>.ground-truth.srt           the reference timings
@@ -114,17 +115,15 @@ final class AlignmentQualityTests: XCTestCase {
     @discardableResult
     private func runQualityCheck(fixtureName: String) async throws -> QualityMetrics {
         let bundle = Bundle(for: type(of: self))
-        // Synchronized file groups flatten subdirectories when copying resources
-        // into the test bundle, so all fixture files live at the bundle root with
-        // a `<fixture>.<part>.<ext>` naming convention (e.g.
-        // `tsukiiro-chainon.audio.mp3`). Looking up by prefix means a missing
+        // All fixture files sit at the bundle root with a `<fixture>.<part>.<ext>` naming
+        // convention (e.g. `tsukiiro-chainon.audio.mp3`). Looking up by prefix means a missing
         // fixture (the note.txt isn't there) cleanly degenerates into a skip.
         guard let noteURL = bundle.url(forResource: "\(fixtureName).note", withExtension: "txt") else {
             throw XCTSkip("""
                 Fixture \(fixtureName) not in test bundle. To enable:
                   Add \(fixtureName).{audio,note,ground-truth,tolerance}.* files to
-                  KiokuTests/Fixtures/alignment/ (see ~/Projects/alignment/install_consensus_fixtures.py);
-                  the synchronized group includes them in the next build.
+                  ~/Projects/alignment/fixtures (see install_consensus_fixtures.py there);
+                  scripts/ensure_alignment_fixtures.sh copies them in on the next build.
                 """)
         }
         let oracleURL = try requireResource(bundle: bundle, basename: "\(fixtureName).ground-truth", extensions: ["srt"])

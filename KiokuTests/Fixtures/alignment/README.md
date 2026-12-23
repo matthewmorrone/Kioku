@@ -1,6 +1,13 @@
 # Alignment Quality Fixtures
 
-Each subdirectory here is one fixture for `AlignmentQualityTests`. Tests run
+The fixtures are copyrighted songs, so none of their files are in this repo: they live in the private
+`alignment-data` repo, checked out at `~/Projects/alignment/fixtures`. The test build runs
+`scripts/ensure_alignment_fixtures.sh`, which copies them straight into the test bundle (or clones the
+private repo when that folder is missing). It also writes `alignment-songs.txt`, the output Xcode
+watches to know the bundle needs signing again after a song changes. A machine without access builds
+fine and the tests that need a song skip.
+
+Each song is one fixture for `AlignmentQualityTests`. Tests run
 the on-device aligner against the fixture's audio + lyric text and compare the
 output to a consensus oracle SRT (Whisper large-v3 via stable-ts + Japanese
 wav2vec2 + MMS, built by
@@ -9,13 +16,12 @@ carry a 0–0 span and aren't graded.
 
 ## Fixture layout
 
-Files are flat-named at the directory root because Xcode's synchronized file
-groups flatten subdirectories when copying test-bundle resources. The
-`<fixture>.<part>.<ext>` convention keeps fixtures distinct at the bundle root
+Files are flat-named because they all sit at the root of the test bundle. The
+`<fixture>.<part>.<ext>` convention keeps fixtures distinct there
 while still being easy to scan visually on disk:
 
 ```
-alignment/
+fixtures/
 ├── <fixture>.audio.{mp3,m4a,wav}    Source audio
 ├── <fixture>.note.txt               Lyric script — one line per expected cue
 ├── <fixture>.ground-truth.srt       Consensus oracle (stable-ts Whisper + wav2vec2 + MMS)
@@ -30,7 +36,7 @@ The fixture name appears in test function names as `testQuality_<Name>()` (in
 1. **Build the oracle** in `~/Projects/alignment`: put the song's mp3 and lyric text in
    `oracles/<title>.{mp3,txt}`, produce the three voters' timings (stable-ts Whisper large-v3,
    Japanese wav2vec2, MMS fp32), run `consensus.py` to write `consensus/<title>.srt` and
-   `.disputed.txt`, then `install_consensus_fixtures.py` to copy it here as a fixture (it creates
+   `.disputed.txt`, then `install_consensus_fixtures.py` to copy it into `fixtures/` (it creates
    the audio / note / tolerance files for a song that has none yet).
 
 2. **Spot-check `ground-truth.srt` by ear** in a desktop SRT editor: scrub through 3-5 cues. If
@@ -48,10 +54,8 @@ The fixture name appears in test function names as `testQuality_<Name>()` (in
    }
    ```
 
-5. **Add the fixture dir to the Xcode test bundle** so it ships with the test
-   target. In Xcode: select the fixture dir, in the File Inspector check the
-   KiokuTests target. Or via the pbxproj — fixture dirs are picked up by the
-   synchronized group root automatically once the dir exists.
+5. **Commit the new files to `alignment-data`**, never to this repo. The next test build
+   bundles them.
 
 ## Tolerance
 
@@ -73,9 +77,7 @@ The whole quality suite is slow (vocal isolation + the aligner model on each son
 the phone, not the simulator; `scripts/alignment-replay` reproduces the aligner on the Mac in
 about a second per song.
 
-Each test self-skips when its fixture directory isn't in the test bundle —
-adding a fixture (and updating the Xcode test target so the dir ships with
-the bundle) makes the corresponding `testQuality_<Name>()` active.
+Each test self-skips when its fixture isn't in the test bundle.
 
 To run all present quality tests:
 
@@ -104,10 +106,3 @@ Neither propagates through `xcodebuild test` into the test process running on
 the iOS simulator — the env var stops at the xcodebuild process and the test
 runner never sees it. Fixture-presence is the trigger instead: a fixture
 that exists in the bundle gets run; one that doesn't, doesn't.
-
-## Repo size note
-
-Each fixture adds ~5 MB to the repo (mp3 + small text files). Audio files are
-committed directly — not LFS — because the corpus is small (target: <10
-fixtures totaling <50 MB). If the corpus grows beyond that, move to Git LFS
-or a fetch-on-demand script.

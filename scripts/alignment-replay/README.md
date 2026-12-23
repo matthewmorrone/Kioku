@@ -22,7 +22,7 @@ cd scripts/alignment-replay
 ```
 
 - **The note** must be the lines the phone aligned, one per line, no ♪ markers. For a benchmark
-  song that is `KiokuTests/Fixtures/alignment/<fixture>.note.txt`; for your own note, take the
+  song that is `~/Projects/alignment/fixtures/<fixture>.note.txt`; for your own note, take the
   non-♪ cue texts from the pulled `.cues.json`.
 - **Stem keys** for the 12 benchmark fixtures are in `~/Projects/alignment/stemkeys.json`.
   Running `AlignmentQualityTests.testQuality_AllFixtures` on the device writes dumps for all 12;

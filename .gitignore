@@ -28,3 +28,7 @@ asc-*.png
 # Per-user Xcode state (breakpoints, scheme ordering) — never shared
 **/xcuserdata/
 .word-tour/
+
+# Copyrighted songs and lyrics live in the private alignment-data repo, never here.
+KiokuTests/Fixtures/alignment/*
+!KiokuTests/Fixtures/alignment/README.md

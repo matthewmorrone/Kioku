@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Scores replay output (stdin) against a benchmark fixture: a line counts when its start is within
-±0.5 s of the reference. Confirmed lines use KiokuTests/Fixtures/alignment/<fixture>.ground-truth.srt;
+±0.5 s of the reference. Confirmed lines use fixtures/<fixture>.ground-truth.srt in $ALIGNMENT_DATA
+(default ~/Projects/alignment);
 lines the reference voters disagreed on (0–0 in that file) are scored against the window between the
 Whisper (W1) and Japanese wav2vec2 (X) votes, read from <consensus dir>/<title>.disputed.txt, so the
 hard lines count too instead of being skipped.
@@ -11,8 +12,7 @@ Prints "hits/scored" then each miss as "line start vs window".
 """
 import os, re, sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-FIXTURES = os.path.join(HERE, '..', '..', 'KiokuTests', 'Fixtures', 'alignment')
+FIXTURES = os.path.join(os.environ.get('ALIGNMENT_DATA', os.path.expanduser('~/Projects/alignment')), 'fixtures')
 
 
 def reference(fixture):

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Scores the segmenter on the user-reviewed lyric lines (gold-reviewed.json), at the app's default
+"""Scores the segmenter on the user-reviewed lyric lines (segmentation/gold-reviewed.json in the private
+alignment-data repo, found at $ALIGNMENT_DATA or ~/Projects/alignment), at the app's default
 granularity (particle clusters split). Prints only the differing fragments — never whole lyric lines.
   score_lyrics.py            (expects ../work/segcli; build it with cli/build.sh)"""
 import json, os, subprocess
 here = os.path.dirname(os.path.abspath(__file__))
-gold = json.load(open(os.path.join(here, "gold-reviewed.json"), encoding="utf-8"))
+data = os.environ.get("ALIGNMENT_DATA", os.path.expanduser("~/Projects/alignment"))
+gold = json.load(open(os.path.join(data, "segmentation", "gold-reviewed.json"), encoding="utf-8"))
 env = dict(os.environ)
 out = subprocess.run((os.environ["SEGCLI_RUN"].split() if "SEGCLI_RUN" in os.environ else [os.path.join(here, "..", "work", "segcli"), "run"]), input="\n".join(g["text"] for g in gold) + "\n",
                      capture_output=True, text=True, env=env).stdout.split("\n")

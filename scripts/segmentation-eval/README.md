@@ -71,10 +71,11 @@ headwords by the JMdict maintainers. https://downloads.tatoeba.org/exports/jpn_i
   Rebuild it with `prep.py <dir>` after downloading Tatoeba's current `jpn_indices.csv` into `<dir>`
   (https://downloads.tatoeba.org/exports/jpn_indices.tar.bz2; odd sentence ids → held-out, even →
   train). The dictionary build counts the transition table from it **minus train2k** (see below).
-- `lyrics/gold-reviewed.json` — the 38 lyric lines (of 319, from the alignment-fixture songs) where a cut
+- `~/Projects/alignment/segmentation/gold-reviewed.json` (private alignment-data repo; the lyrics are
+  copyrighted) — the 38 lyric lines (of 319, from the alignment-fixture songs) where a cut
   of ours fell inside a MeCab word; the user corrected 6. The segmenter was then fixed against these
   lines, so the score is a regression list, NOT a held-out measure; the other 281 lines are unscored.
-- `lyrics/review-corrected-2026-09-20.txt` — the user's review of all 319 lines (cuts as ` | `),
+- `~/Projects/alignment/segmentation/review-corrected-2026-09-20.txt` — the user's review of all 319 lines (cuts as ` | `),
   including the 281 they left as correct; the source the 38 gold lines were taken from.
   Never print whole lyric lines; the scorer prints only the differing fragments.
 
@@ -330,7 +331,7 @@ the three cut-throughs were all MeCab's mistakes on kana (ひとり|ぼっ|ち�
 so Kioku has 0 real errors on the set.
 
 ```bash
-sed 's/ | //g' lyrics/review-corrected-2026-09-20.txt | grep -v '^\s*$' | sort -u > work/lyrics-lines.txt
+sed 's/ | //g' ~/Projects/alignment/segmentation/review-corrected-2026-09-20.txt | grep -v '^\s*$' | sort -u > work/lyrics-lines.txt
 python3 lyrics/mecab_gold.py work/lyrics-lines.txt | ./work/segcli relabel > work/lyrics-gold.jsonl
 python3 -c "import json;[print(json.loads(l)['s']) for l in open('work/lyrics-gold.jsonl')]" | ./work/segcli run > work/lyrics.out
 python3 score.py work/lyrics-gold.jsonl work/lyrics.out
