@@ -36,13 +36,14 @@ struct ExampleSentenceView: View {
     // the sentence's words inert.
     var onOpenWord: ((String) -> Void)? = nil
     // Whether a segment's surface has a dictionary entry; those segments (other than the highlighted
-    // word) are underlined to show they open. Nil underlines nothing.
+    // word) are underlined to show they open. Nil underlines nothing; the underlines are drawn when it
+    // becomes available.
     var hasEntry: ((String) -> Bool)? = nil
 
     @AppStorage(TypographySettings.furiganaGapKey) private var furiganaGap = TypographySettings.defaultFuriganaGap
     // Computed once per appearance; nil before the resolver has run for this sentence.
     @State private var cache: LineFuriganaCache?
-    // UTF-16 ranges of the segments that open an entry, resolved once alongside the cache.
+    // UTF-16 ranges of the segments that open an entry. Resolved after the cache, from its segments.
     @State private var underlinedRanges: [NSRange] = []
     // The highlighted word with the number written before it in the same segment (3発), accent-colored
     // and left without an underline as one unit. Nil until the sentence is segmented.
@@ -144,10 +145,16 @@ struct ExampleSentenceView: View {
                 rowContent
             }
         }
-        .task(id: japanese) {
+        // Also keyed on `hasEntry`: at launch the segmenter loads before the page can look up lemmas.
+        .task(id: "\(japanese)|\(hasEntry != nil)") {
             // The cache is kept, so it must not be built against the empty launch-time segmenter.
             await segmenter?.waitUntilLoaded()
+            // A replaced task still holds the old `hasEntry`, so it must not write after the new one.
+            guard Task.isCancelled == false else { return }
             computeCacheIfNeeded()
+            if let cache {
+                underlinedRanges = entryBackedRanges(in: cache.segmentationRanges, accent: accentRange)
+            }
         }
     }
 
@@ -255,13 +262,12 @@ struct ExampleSentenceView: View {
         guard cache == nil else { return }
         let resolved = resolve()
         accentRange = resolved.accentRange
-        underlinedRanges = resolved.underlinedRanges
         cache = resolved.cache
     }
 
-    // Everything the row draws from the sentence: its furigana cache, the accent range and the
-    // underlined segments. An empty cache when there is no segmenter, so the row falls back to plain text.
-    private func resolve() -> (cache: LineFuriganaCache, accentRange: NSRange?, underlinedRanges: [NSRange]) {
+    // What the row draws from the sentence itself: its furigana cache and the accent range. An empty
+    // cache when there is no segmenter, so the row falls back to plain text.
+    private func resolve() -> (cache: LineFuriganaCache, accentRange: NSRange?) {
         guard let segmenter, japanese.isEmpty == false else {
             let empty = LineFuriganaCache(
                 sourceText: japanese,
@@ -269,7 +275,7 @@ struct ExampleSentenceView: View {
                 furiganaBySegmentLocation: [:],
                 furiganaLengthBySegmentLocation: [:]
             )
-            return (empty, nil, [])
+            return (empty, nil)
         }
         let edges = segmenter.longestMatchEdges(for: japanese)
         let resolved = FuriganaResolver(
@@ -295,7 +301,7 @@ struct ExampleSentenceView: View {
             furiganaBySegmentLocation: split.byLocation,
             furiganaLengthBySegmentLocation: split.lengthByLocation
         )
-        return (built, accent, entryBackedRanges(in: ranges, accent: accent))
+        return (built, accent)
     }
 
     // Whether the sentence will show at all: false for one that is another word's example (the

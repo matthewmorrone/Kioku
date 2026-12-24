@@ -30,6 +30,13 @@ extension WordDetailView {
         return (logged({ try dictionaryStore.lookup(surface: target, mode: mode) }))?.first
     }
 
+    // The underline's check for example sentences. Nil until the lexicon has loaded: without it only
+    // words already in dictionary form resolve, so conjugated ones would look untappable.
+    var exampleHasEntry: ((String) -> Bool)? {
+        guard activeLexicon != nil else { return nil }
+        return { exampleEntry(for: $0) != nil }
+    }
+
     // Chip strip for the WordDetail header when the saved word matches a structured-morpheme
     // derivation (currently only ～がり屋). Each chip stacks the form (body) over its role
     // (caption2, secondary) inside a capsule; FlowLayout lets a 4-chip strip wrap to a

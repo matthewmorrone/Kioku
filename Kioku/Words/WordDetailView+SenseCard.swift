@@ -202,7 +202,7 @@ extension WordDetailView {
                             textSize: 15,
                             onSpeak: { speak($0) },
                         onOpenWord: { openExampleWord($0) },
-                        hasEntry: { exampleEntry(for: $0) != nil }
+                        hasEntry: exampleHasEntry
                         )
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, 6)

@@ -125,7 +125,7 @@ extension WordDetailView {
             textSize: 17,
             onSpeak: { speak($0) },
             onOpenWord: { openExampleWord($0) },
-            hasEntry: { exampleEntry(for: $0) != nil }
+            hasEntry: exampleHasEntry
         )
     }
 
