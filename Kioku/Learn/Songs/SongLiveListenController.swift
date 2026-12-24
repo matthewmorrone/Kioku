@@ -195,8 +195,10 @@ final class SongLiveListenController: NSObject, ObservableObject {
             let stemURL = VocalStemCache.playableStemURL(for: sourceAudioURL)
             await MainActor.run { [weak self] in
                 // Only adopt it if nothing else (a newer configure() call) has since changed
-                // which source URL is current.
-                guard let self, self.sourceAudioURL == sourceAudioURL else { return }
+                // which source URL is current, and no clip tapped before this load finished has
+                // opened its own player (runClip): replacing that one mid-clip would leave it
+                // playing with nothing to pause it.
+                guard let self, self.sourceAudioURL == sourceAudioURL, self.clipPlayer == nil else { return }
                 self.clipPlayer = player
                 self.stemTrimURL = stemURL
             }
