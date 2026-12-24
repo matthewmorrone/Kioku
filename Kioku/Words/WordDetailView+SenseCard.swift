@@ -189,28 +189,7 @@ extension WordDetailView {
             if sentences.isEmpty == false {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(sentences, id: \.japanese) { pair in
-                        ExampleSentenceView(
-                            japanese: pair.japanese,
-                            english: pair.english,
-                            highlightSurfaces: (pair.highlight.map { [$0] } ?? []) + exampleHighlightSurfaces(for: entry),
-                            acceptedReadings: exampleAcceptedReadings(for: entry),
-                            isHighlightVerified: pair.highlight != nil,
-                            indexedRuby: pair.ruby,
-                            segmenter: segmenter,
-                            surfaceReadingData: surfaceReadingData,
-                            kanjiReadingFallback: kanjiReadingFallback,
-                            textSize: 15,
-                            onSpeak: { speak($0) },
-                        onOpenWord: { openExampleWord($0) },
-                        hasEntry: exampleHasEntry
-                        )
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 6)
-                        .padding(.horizontal, 10)
-                        .background(
-                            RoundedRectangle(cornerRadius: 6)
-                                .fill(Color.white.opacity(0.025))
-                        )
+                        senseExampleRow(pair, of: entry)
                     }
                 }
                 .padding(.top, 2)
@@ -245,6 +224,34 @@ extension WordDetailView {
                     senseSelected ? Color.accentColor : Color.white.opacity(0.05),
                     lineWidth: senseSelected ? 2 : 1
                 )
+        )
+    }
+
+    // One example sentence inside a definition card, on its own faint panel. Highlights and checks
+    // against `entry`, the one the card defines, which for a homonym isn't the page's active entry.
+    func senseExampleRow(_ pair: SentencePair, of entry: DictionaryEntry?) -> some View {
+        ExampleSentenceView(
+            japanese: pair.japanese,
+            english: pair.english,
+            highlightSurfaces: (pair.highlight.map { [$0] } ?? []) + exampleHighlightSurfaces(for: entry),
+            acceptedReadings: exampleAcceptedReadings(for: entry),
+            isHighlightVerified: pair.highlight != nil,
+            indexedRuby: pair.ruby,
+            segmenter: segmenter,
+            surfaceReadingData: surfaceReadingData,
+            kanjiReadingFallback: kanjiReadingFallback,
+            textSize: 15,
+            onSpeak: { speak($0) },
+            onOpenWord: { openExampleWord($0) },
+            entryIDs: exampleEntryIDs,
+            ownEntryID: entry?.entryId ?? activeEntryID
+        )
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 6)
+        .padding(.horizontal, 10)
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .fill(Color.white.opacity(0.025))
         )
     }
 

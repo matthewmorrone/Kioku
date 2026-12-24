@@ -35,10 +35,13 @@ struct ExampleSentenceView: View {
     // Called with the surface of a tapped word so the host can open its dictionary entry. Nil keeps
     // the sentence's words inert.
     var onOpenWord: ((String) -> Void)? = nil
-    // Whether a segment's surface has a dictionary entry; those segments (other than the highlighted
+    // The dictionary entries a segment's surface names; segments with any (other than the highlighted
     // word) are underlined to show they open. Nil underlines nothing; the underlines are drawn when it
     // becomes available.
-    var hasEntry: ((String) -> Bool)? = nil
+    var entryIDs: ((String) -> [Int64])? = nil
+    // The entry of the word being shown, so a longer word around the highlight can be told from an
+    // inflection of the word itself.
+    var ownEntryID: Int64? = nil
 
     @AppStorage(TypographySettings.furiganaGapKey) private var furiganaGap = TypographySettings.defaultFuriganaGap
     // Computed once per appearance; nil before the resolver has run for this sentence.
@@ -145,11 +148,11 @@ struct ExampleSentenceView: View {
                 rowContent
             }
         }
-        // Also keyed on `hasEntry`: at launch the segmenter loads before the page can look up lemmas.
-        .task(id: "\(japanese)|\(hasEntry != nil)") {
+        // Also keyed on `entryIDs`: at launch the segmenter loads before the page can look up lemmas.
+        .task(id: "\(japanese)|\(entryIDs != nil)") {
             // The cache is kept, so it must not be built against the empty launch-time segmenter.
             await segmenter?.waitUntilLoaded()
-            // A replaced task still holds the old `hasEntry`, so it must not write after the new one.
+            // A replaced task still holds the old `entryIDs`, so it must not write after the new one.
             guard Task.isCancelled == false else { return }
             computeCacheIfNeeded()
             if let cache {
@@ -330,15 +333,20 @@ struct ExampleSentenceView: View {
         return nil
     }
 
-    // The segments whose surface has a dictionary entry, as UTF-16 ranges for the underline, minus
-    // any touching the accent-colored highlighted word (which is marked by colour instead).
+    // The segments whose surface has a dictionary entry, as UTF-16 ranges for the underline. The
+    // accent-colored highlighted word has none (colour marks it), but a longer word it is part of (化石燃料
+    // around 燃料) is underlined whole: that is a different word, and the one a tap opens.
     private func entryBackedRanges(in segments: [Range<String.Index>], accent: NSRange?) -> [NSRange] {
-        guard let hasEntry else { return [] }
+        guard let entryIDs else { return [] }
         let subject = accent ?? highlightRange
         return segments.compactMap { segment in
             let range = NSRange(segment, in: japanese)
-            if let subject, NSIntersectionRange(range, subject).length > 0 { return nil }
-            return hasEntry(String(japanese[segment])) ? range : nil
+            let opened = entryIDs(String(japanese[segment]))
+            if let subject, NSIntersectionRange(range, subject).length > 0 {
+                let isLonger = range.length > subject.length && NSUnionRange(range, subject) == range
+                guard isLonger, let ownEntryID, opened.contains(ownEntryID) == false else { return nil }
+            }
+            return opened.isEmpty ? nil : range
         }
     }
 

@@ -245,26 +245,36 @@ final class KiokuCoreTextView: UIView {
     // read as separate rather than one continuous line.
     private static let underlineEndInset: CGFloat = 1
 
-    // Draws the underline under every run of `line` marked `.kiokuUnderline`. CoreText's own underline
+    // Draws the underlines of `line`, one per `.kiokuUnderline` value. CoreText's own underline
     // can't be moved, so it is drawn here at the font's underline position plus `underlineExtraGap`
     // below the baseline. `baselineY` is in the flipped (bottom-up) space the glyphs are drawn in.
+    // Always in the label color and unbroken across runs, so a word the accent color splits (燃料 in
+    // 化石燃料) gets the same single line as any other.
     private func drawUnderlines(of line: CTLine, originX: CGFloat, baselineY: CGFloat, in context: CGContext) {
         guard let runs = CTLineGetGlyphRuns(line) as? [CTRun] else { return }
+        var underlines: [(index: Int, start: CGFloat, end: CGFloat, font: UIFont)] = []
         for run in runs {
             let attributes = CTRunGetAttributes(run) as NSDictionary
-            guard attributes[NSAttributedString.Key.kiokuUnderline] != nil else { continue }
+            guard let index = attributes[NSAttributedString.Key.kiokuUnderline] as? Int else { continue }
             var ascent: CGFloat = 0
             var descent: CGFloat = 0
             let width = CGFloat(CTRunGetTypographicBounds(run, CFRange(location: 0, length: 0), &ascent, &descent, nil))
             var start = CGPoint.zero
             CTRunGetPositions(run, CFRange(location: 0, length: 1), &start)
+            if let last = underlines.last, last.index == index {
+                underlines[underlines.count - 1].end = start.x + width
+                continue
+            }
             let font = (attributes[NSAttributedString.Key.font] as? UIFont) ?? UIFont.systemFont(ofSize: baseTextSize)
-            let color = (attributes[NSAttributedString.Key.foregroundColor] as? UIColor) ?? .label
-            let thickness = max(0.5, CTFontGetUnderlineThickness(font as CTFont))
+            underlines.append((index, start.x, start.x + width, font))
+        }
+        context.setFillColor(UIColor.label.cgColor)
+        for underline in underlines {
+            let thickness = max(0.5, CTFontGetUnderlineThickness(underline.font as CTFont))
             // underlinePosition is negative (below the baseline); the extra gap pushes it further down.
-            let y = baselineY + CTFontGetUnderlinePosition(font as CTFont) - Self.underlineExtraGap
-            context.setFillColor(color.cgColor)
-            context.fill(CGRect(x: originX + start.x + Self.underlineEndInset, y: y - thickness, width: max(0, width - 2 * Self.underlineEndInset), height: thickness))
+            let y = baselineY + CTFontGetUnderlinePosition(underline.font as CTFont) - Self.underlineExtraGap
+            let width = underline.end - underline.start - 2 * Self.underlineEndInset
+            context.fill(CGRect(x: originX + underline.start + Self.underlineEndInset, y: y - thickness, width: max(0, width), height: thickness))
         }
     }
 

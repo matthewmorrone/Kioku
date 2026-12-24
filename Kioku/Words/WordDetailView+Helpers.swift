@@ -16,25 +16,25 @@ extension WordDetailView {
     // resolves to its lemma first, then the entry is recorded to history and shown in the nested
     // sheet. Silently does nothing when the word has no entry (particles' punctuation, names).
     func openExampleWord(_ surface: String) {
-        guard let entry = exampleEntry(for: surface) else { return }
+        guard let entry = exampleEntries(for: surface).first else { return }
         historyStore.record(canonicalEntryID: entry.entryId, surface: entry.primarySearchSurface)
         presentedRelatedSavedWord = ephemeralSavedWord(for: entry)
     }
 
-    // The dictionary entry a word in an example sentence opens, if any. One resolution shared by the
-    // tap and by the underline that marks which words are tappable.
-    func exampleEntry(for surface: String) -> DictionaryEntry? {
-        guard let dictionaryStore else { return nil }
+    // The dictionary entries a word in an example sentence names, the one a tap opens first. One
+    // resolution shared by the tap and by the underline that marks which words are tappable.
+    func exampleEntries(for surface: String) -> [DictionaryEntry] {
+        guard let dictionaryStore else { return [] }
         let target = activeLexicon?.lemma(surface: surface).first ?? surface
         let mode: LookupMode = ScriptClassifier.containsKanji(target) ? .kanjiAndKana : .kanaOnly
-        return (logged({ try dictionaryStore.lookup(surface: target, mode: mode) }))?.first
+        return logged({ try dictionaryStore.lookup(surface: target, mode: mode) }) ?? []
     }
 
     // The underline's check for example sentences. Nil until the lexicon has loaded: without it only
     // words already in dictionary form resolve, so conjugated ones would look untappable.
-    var exampleHasEntry: ((String) -> Bool)? {
+    var exampleEntryIDs: ((String) -> [Int64])? {
         guard activeLexicon != nil else { return nil }
-        return { exampleEntry(for: $0) != nil }
+        return { exampleEntries(for: $0).map(\.entryId) }
     }
 
     // Chip strip for the WordDetail header when the saved word matches a structured-morpheme
