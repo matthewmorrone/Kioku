@@ -644,18 +644,10 @@ extension WordDetailView {
                     Button {
                         openSourceNote(note, in: .text)
                     } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Label(note.title, systemImage: "doc.text")
-                                .font(.subheadline)
-                            // The note's lines the word occurs in (the starred one first), so the source shows its context.
-                            ForEach(Array(originLines(in: note).enumerated()), id: \.offset) { _, line in
-                                Text(line.text)
-                                    .font(.footnote)
-                                    .foregroundStyle(line.isPointed ? .primary : .secondary)
-                                    .padding(.leading, 28)
-                            }
-                        }
+                        SavedNoteRow(title: note.resolvedTitle, lines: originLines(in: note))
                     }
+                    // Plain, so the row keeps its own colors instead of turning all accent.
+                    .buttonStyle(.plain)
                     // Same spot, other views of it: the lyrics view seeked to the word's line, or the
                     // breakdown scrolled to it.
                     .contextMenu {

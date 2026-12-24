@@ -52,7 +52,7 @@ struct KanjiWritingPracticeView: View {
                 .font(.title2.weight(.semibold))
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
-            Text((info.displayOnReadings + info.displayKunReadings).prefix(6).joined(separator: "・"))
+            Text((info.displayOnReadings + info.displayKunReadings).prefix(6).map(\.kana).joined(separator: "・"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

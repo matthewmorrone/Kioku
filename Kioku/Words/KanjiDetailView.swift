@@ -60,23 +60,21 @@ struct KanjiDetailView: View {
                     Section("On'yomi") {
                         // Hiragana with position hyphens merged (KanjiInfo.displayOnReadings);
                         // the source data stays canonical katakana.
-                        readingChipFlow(info.displayOnReadings)
+                        chipFlow(info.displayOnReadings) { KanjiReadingChip(reading: $0) }
                     }
                 }
 
                 if info.kunReadings.isEmpty == false {
                     Section("Kun'yomi") {
-                        // Kun'yomi often carries a `.` separating the kanji stem from the
-                        // okurigana (e.g. た.べる) — kept verbatim in each chip because the
-                        // dot is the actual learner-facing convention, not a decorator.
-                        readingChipFlow(info.displayKunReadings)
+                        // A reading with okurigana shows the written word beside it (まず 先ず).
+                        chipFlow(info.displayKunReadings) { KanjiReadingChip(reading: $0) }
                     }
                 }
 
                 if components.isEmpty == false {
                     Section("Components") {
                         // KRADFILE2 decomposition — the radical components this kanji is built from.
-                        readingChipFlow(components)
+                        chipFlow(components) { componentChip($0) }
                     }
                 }
 
@@ -311,23 +309,22 @@ struct KanjiDetailView: View {
         ordinalFormatter.string(from: NSNumber(value: n)) ?? "\(n)"
     }
 
-    // FlowLayout-wrapped chip row for on'yomi / kun'yomi readings. Each reading takes its
+    // FlowLayout-wrapped chip row for on'yomi / kun'yomi readings and components. Each chip takes its
     // natural width and wraps to the next line, so a kanji with many readings (e.g. 生) lays
     // out as a tidy grid rather than a long ・-joined sentence. Enumerated id avoids any
     // collision risk if a reading were to repeat within a section.
-    @ViewBuilder
-    private func readingChipFlow(_ readings: [String]) -> some View {
+    private func chipFlow<Item, Chip: View>(_ items: [Item], @ViewBuilder chip: @escaping (Item) -> Chip) -> some View {
         FlowLayout(spacing: 6) {
-            ForEach(Array(readings.enumerated()), id: \.offset) { _, reading in
-                readingChip(reading)
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                chip(item)
             }
         }
         .padding(.vertical, 4)
     }
 
-    // Chip styling for an individual reading. Larger than the metadata pills above because
-    // readings are primary content (the user needs to read the kana), not status badges.
-    private func readingChip(_ text: String) -> some View {
+    // Chip styling for one component radical. Larger than the metadata pills above because
+    // components are primary content, not status badges.
+    private func componentChip(_ text: String) -> some View {
         Text(text)
             .font(.body)
             .padding(.horizontal, 10)
